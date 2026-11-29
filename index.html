@@ -29,7 +29,7 @@
       "description": "Restore-verified backup for Linux: Borg archives, Back In Time-format rsync snapshots, a btrfs send/receive or Timeshift snapshot layer, keyslot-tagged LUKS header backups, a daily restore-readiness check, and bare-metal restore that rebuilds GRUB, systemd-boot, Unified Kernel Images and an encrypted /boot.",
       "applicationCategory": "UtilitiesApplication",
       "operatingSystem": "Linux (aarch64, x86_64)",
-      "softwareVersion": "4.2.0",
+      "softwareVersion": "4.3.0",
       "license": "https://opensource.org/licenses/MIT",
       "url": "https://doug445.github.io/linux-backup-system/",
       "downloadUrl": "https://github.com/doug445/linux-backup-system",
@@ -43,7 +43,7 @@
         { "@type": "Question", "name": "Can a Mac running Asahi Linux be restored from a backup?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Run the Asahi installer from macOS to get a fresh Fedora Asahi Remix stub booting, then restore over it. The suite rewrites fstab, crypttab and every kernel command line to the new partitions, rebuilds the initramfs and GRUB inside the restored system, and verifies before calling it done. This was verified on a MacBook Pro (M1 Pro) in September 2026." } },
         { "@type": "Question", "name": "Should I use it in production?", "acceptedAnswer": { "@type": "Answer", "text": "Only if your distro, root filesystem and boot layout are all marked verified for bare-metal restore in the project's status table. Otherwise use it for testing. A backup you have never restored is a hope, not a backup." } },
         { "@type": "Question", "name": "Does a backup start when I plug the drive in?", "acceptedAnswer": { "@type": "Answer", "text": "No. Plugging the drive in unlocks and mounts it; a backup runs only when you start one or a timer fires. Every script takes --dry-run, and retention never deletes by age." } },
-        { "@type": "Question", "name": "Which systems are verified?", "acceptedAnswer": { "@type": "Answer", "text": "Ten systems are verified with a real bare-metal restore that booted, and an eleventh, an M2 Max, restored onto a disk image and booted in a VM. Verified layouts include GRUB, systemd-boot, UKIs, Secure Boot with sbctl keys, encrypted argon2id /boot and LVM-on-LUKS, on Fedora, Fedora Asahi Remix, Debian, Ubuntu, Mint, Arch, Manjaro and EndeavourOS." } }
+        { "@type": "Question", "name": "Which systems are verified?", "acceptedAnswer": { "@type": "Answer", "text": "Ten systems are verified with a real bare-metal restore that booted, and an eleventh, an M2 Max, restored onto a disk image and booted in a VM. openSUSE Leap 16.1 was restored and booted by the firmware of a KVM virtual machine with Secure Boot on. Verified layouts include GRUB, systemd-boot, UKIs, Secure Boot with sbctl keys, encrypted argon2id /boot and LVM-on-LUKS, on Fedora, Fedora Asahi Remix, Debian, Ubuntu, Mint, Arch, Manjaro and EndeavourOS, and openSUSE in a VM." } }
       ]
     }
   ]
@@ -79,7 +79,7 @@
       <a class="btn" href="#status">What's verified</a>
     </div>
     <ul class="facts" aria-label="At a glance">
-      <li>v4.2.0</li><li>Free and open source</li><li>Borg · Back In Time · btrfs · Timeshift</li>
+      <li>v4.3.0</li><li>Free and open source</li><li>Borg · Back In Time · btrfs · Timeshift</li>
       <li>GRUB · systemd-boot · UKI</li><li>Secure Boot restore verified</li><li>Every script has --dry-run</li>
     </ul>
   </div>
@@ -133,14 +133,16 @@ sudo backup-verify.sh          # would a bare-metal restore boot? exit 0 = yes</
   Ten systems are verified with a real backup, a passing <code>backup-verify.sh</code> and a
   bare-metal restore onto a blank disk that booted, logged in, came up on the network and
   byte-compared against the archive. An eleventh, an M2 Max, was restored onto a disk image and
-  booted in a VM; the real boot behind a second Asahi stub is still to come.
+  booted in a VM; the real boot behind a second Asahi stub is still to come. openSUSE Leap 16.1
+  was restored and booted by the firmware of a KVM virtual machine with Secure Boot on
+  (<code>VERDICT: PASS</code>); physical hardware is still to come.
 </p>
 <div class="table-scroll"><table>
   <thead><tr><th></th><th>✅ Verified</th><th>❌ Wanted</th></tr></thead>
   <tbody>
-    <tr><td><strong>Distros</strong></td><td>Fedora, Fedora Asahi Remix (aarch64), Debian / Ubuntu / Linux Mint, Arch / Manjaro / EndeavourOS</td><td>openSUSE; Slackware, Gentoo, Alpine, Void, NixOS, Solus</td></tr>
-    <tr><td><strong>Root filesystems</strong></td><td>btrfs (subvolumes, swapfile), ext4, root on LUKS2, LVM-on-LUKS</td><td>xfs, f2fs</td></tr>
-    <tr><td><strong>Boot layouts</strong></td><td>GRUB (EFI), systemd-boot (Type #1 and UKI), UKIs from dracut / kernel-install / mkinitcpio, Secure Boot with sbctl keys, encrypted argon2id <code>/boot</code>, ESP at <code>/efi</code> + XBOOTLDR, SELinux relabel, Apple Silicon over a fresh Asahi install</td><td>GRUB legacy BIOS, encrypted pbkdf2 <code>/boot</code>, Raspberry Pi, Limine, rEFInd; ⚠️ Secure Boot through shim, restore from a live USB</td></tr>
+    <tr><td><strong>Distros</strong></td><td>Fedora, Fedora Asahi Remix (aarch64), Debian / Ubuntu / Linux Mint, Arch / Manjaro / EndeavourOS, openSUSE Leap 16.1 (in a VM)</td><td>Slackware, Gentoo, Alpine, Void, NixOS, Solus</td></tr>
+    <tr><td><strong>Root filesystems</strong></td><td>btrfs (subvolumes, swapfile; snapper's snapshot as the default subvolume, in a VM), ext4, root on LUKS2, LVM-on-LUKS</td><td>xfs, f2fs</td></tr>
+    <tr><td><strong>Boot layouts</strong></td><td>GRUB (EFI), systemd-boot (Type #1 and UKI), UKIs from dracut / kernel-install / mkinitcpio, Secure Boot with sbctl keys, encrypted argon2id <code>/boot</code>, ESP at <code>/efi</code> + XBOOTLDR, SELinux relabel, Apple Silicon over a fresh Asahi install, SUSE's shim → <code>grub.efi</code> with Secure Boot on (in a VM)</td><td>GRUB legacy BIOS, encrypted pbkdf2 <code>/boot</code>, Raspberry Pi, Limine, rEFInd; ⚠️ Secure Boot through shim on Fedora and Ubuntu, restore from a live USB</td></tr>
   </tbody>
 </table></div>
 <p>Full tables: <a href="https://github.com/doug445/linux-backup-system/blob/main/docs/STATUS.md">STATUS.md</a>.
@@ -177,9 +179,10 @@ sudo backup-verify.sh          # would a bare-metal restore boot? exit 0 = yes</
 <details>
   <summary>Which systems are verified?</summary>
   <p>Ten systems are verified with a real bare-metal restore that booted, and an eleventh, an M2
-    Max, restored onto a disk image and booted in a VM. Verified layouts include GRUB,
+    Max, restored onto a disk image and booted in a VM. openSUSE Leap 16.1 was restored and booted
+    by the firmware of a KVM virtual machine with Secure Boot on. Verified layouts include GRUB,
     systemd-boot, UKIs, Secure Boot with sbctl keys, encrypted argon2id /boot and LVM-on-LUKS, on
-    Fedora, Fedora Asahi Remix, Debian, Ubuntu, Mint, Arch, Manjaro and EndeavourOS.</p>
+    Fedora, Fedora Asahi Remix, Debian, Ubuntu, Mint, Arch, Manjaro and EndeavourOS, and openSUSE in a VM.</p>
 </details>
 
 <p>Encrypting the machine as well? See <a href="https://doug445.github.io/AsahiLocker/">AsahiLocker</a>
@@ -193,7 +196,7 @@ sudo backup-verify.sh          # would a bare-metal restore boot? exit 0 = yes</
       <a href="https://github.com/doug445/linux-backup-system">Source on GitHub</a> ·
       <a href="https://github.com/doug445/linux-backup-system/releases">Releases</a></p>
     <p>Independent project. Not affiliated with Borg, Back In Time, Timeshift, Asahi Linux or any Linux distribution.</p>
-    <p>Copyright © 2026 William MacKinnon. Code under the MIT licence. Page last updated 14 October 2026.</p>
+    <p>Copyright © 2026 William MacKinnon. Code under the MIT licence. Page last updated 29 November 2026.</p>
   </div>
 </footer>
 

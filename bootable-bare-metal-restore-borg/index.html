@@ -30,7 +30,7 @@
       "headline": "How to restore a Borg backup to a new disk and make it boot",
       "description": "A Borg archive restores files, not a bootable disk: new UUIDs, initramfs, bootloader and signatures break the boot. Bare-metal restore steps, and how to test.",
       "datePublished": "2026-10-14",
-      "dateModified": "2026-10-14",
+      "dateModified": "2026-11-29",
       "image": "https://doug445.github.io/linux-backup-system/card.png",
       "author": { "@type": "Person", "name": "William MacKinnon", "url": "https://github.com/doug445" },
       "mainEntityOfPage": "https://doug445.github.io/linux-backup-system/bootable-bare-metal-restore-borg/",
@@ -153,7 +153,7 @@ kernel-install add &lt;kernel-version&gt; /lib/modules/&lt;kernel-version&gt;/vm
 # Secure Boot with your own keys (sbctl)
 sbctl sign-all
 sbctl verify</code></pre></div>
-<p>Three exceptions catch people. On Fedora with shim on the ESP, keep the signed GRUB image and do not run <code>grub2-install</code> — it would replace it with an unsigned one. Where UKIs come from mkinitcpio presets, rebuild them with <code>mkinitcpio -P</code>, not <code>kernel-install</code>, which would add a second set of entries. And <code>bootctl install</code> writes a fresh, unsigned <code>systemd-boot</code> that <code>sbctl sign-all</code> does not know about; under your own Secure Boot keys, sign that file with <code>sbctl sign -s</code> before rebooting. (On aarch64, GRUB's target is <code>arm64-efi</code>.)</p>
+<p>Three exceptions catch people. On Fedora with shim on the ESP, keep the signed GRUB image and do not run <code>grub2-install</code> — it would replace it with an unsigned one (on openSUSE, lay the signed shim → <code>grub.efi</code> chain out again with <code>shim-install</code>). Where UKIs come from mkinitcpio presets, rebuild them with <code>mkinitcpio -P</code>, not <code>kernel-install</code>, which would add a second set of entries. And <code>bootctl install</code> writes a fresh, unsigned <code>systemd-boot</code> that <code>sbctl sign-all</code> does not know about; under your own Secure Boot keys, sign that file with <code>sbctl sign -s</code> before rebooting. (On aarch64, GRUB's target is <code>arm64-efi</code>.)</p>
 
 <h3>7. Swapfile and SELinux</h3>
 <p>Re-create any swapfile <code>fstab</code> names, and if you hibernate into it, point <code>resume_offset=</code> at its new blocks (on btrfs, <code>btrfs inspect-internal map-swapfile -r</code> prints it). On an SELinux system, still inside the chroot:</p>
@@ -176,13 +176,13 @@ sbctl verify</code></pre></div>
 <div class="tool"><p><strong>Automated:</strong> <a href="https://github.com/doug445/linux-backup-system">linux-backup-system</a> runs this whole outline as one restore, from a live USB or an installed system: it checks the new disk's partition types, extracts with <code>--numeric-ids</code>, rewrites <code>fstab</code>, <code>crypttab</code> and every command-line carrier to the new disk's ids, re-creates swapfiles and creates <code>/.autorelabel</code>, then chroots in and rebuilds the initramfs or UKI, GRUB or systemd-boot — detected, not configured — and re-signs with sbctl where it finds its keys. It refuses to call the restore complete while anything resolves to a disk other than the target. A daily check asserts from the backup drive that a restore would boot, and a restore test bed turns the test above into a verdict: <code>PASS</code> for a drive the machine booted, <code>PASS-VM</code> for a disk image booted only in a VM. Every script takes <code>--dry-run</code>.</p></div>
 
 <h2 id="status">What is verified, and what is not</h2>
-<p>A ✅ below is a real backup, a passing verify, and a restore onto a blank disk that booted, logged in and came up on the network, byte-compared against the archive. The tables rest on 10 verified systems, plus an eleventh — an M2 Max running Fedora Asahi Remix — restored onto a disk image and booted in a VM (<code>PASS-VM</code>). A <code>PASS-VM</code> is evidence for the restore, never for the machine's firmware booting it, and it never turns a row ✅ on its own.</p>
+<p>A ✅ below is a real backup, a passing verify, and a restore onto a blank disk that booted, logged in and came up on the network, byte-compared against the archive. The tables rest on 10 verified systems, plus an eleventh — an M2 Max running Fedora Asahi Remix — restored onto a disk image and booted in a VM (<code>PASS-VM</code>), and openSUSE Leap 16.1, restored and booted by the firmware of a KVM virtual machine with Secure Boot on — rows marked “in a VM” rest on that run alone. A <code>PASS-VM</code> is evidence for the restore, never for the machine's firmware booting it, and it never turns a row ✅ on its own.</p>
 <div class="table-scroll"><table>
   <thead><tr><th></th><th>✅ verified</th><th>⚠️ under test</th><th>❌ wanted</th></tr></thead>
   <tbody>
-    <tr><td><strong>Distros</strong></td><td>Fedora; Fedora Asahi Remix (aarch64, over a fresh Asahi install, never bare metal); Debian / Ubuntu / Linux Mint; Arch / Manjaro / EndeavourOS</td><td>—</td><td>openSUSE; Slackware, Gentoo, Alpine, Void, NixOS, Solus</td></tr>
-    <tr><td><strong>Root filesystems</strong></td><td>btrfs (subvolumes, swapfile), ext4, root on LUKS2 (sd-encrypt), LVM-on-LUKS</td><td>—</td><td>xfs, f2fs</td></tr>
-    <tr><td><strong>Boot layouts</strong></td><td>GRUB (EFI); systemd-boot (Type #1 and UKI); UKIs from dracut, kernel-install and mkinitcpio; Secure Boot with sbctl keys; encrypted argon2id <code>/boot</code>; plain <code>/boot</code>; ESP at <code>/efi</code> + XBOOTLDR; SELinux relabel (enforcing and permissive)</td><td>Secure Boot through shim; restore from a live USB</td><td>GRUB legacy BIOS; encrypted pbkdf2 <code>/boot</code>; Raspberry Pi firmware boot; Limine; rEFInd</td></tr>
+    <tr><td><strong>Distros</strong></td><td>Fedora; Fedora Asahi Remix (aarch64, over a fresh Asahi install, never bare metal); Debian / Ubuntu / Linux Mint; Arch / Manjaro / EndeavourOS; openSUSE Leap 16.1 (in a VM)</td><td>—</td><td>Slackware, Gentoo, Alpine, Void, NixOS, Solus</td></tr>
+    <tr><td><strong>Root filesystems</strong></td><td>btrfs (subvolumes, swapfile); btrfs with snapper's snapshot as the default subvolume (openSUSE, in a VM); ext4; root on LUKS2 (sd-encrypt); LVM-on-LUKS</td><td>—</td><td>xfs, f2fs</td></tr>
+    <tr><td><strong>Boot layouts</strong></td><td>GRUB (EFI); systemd-boot (Type #1 and UKI); UKIs from dracut, kernel-install and mkinitcpio; Secure Boot with sbctl keys; encrypted argon2id <code>/boot</code>; plain <code>/boot</code>; ESP at <code>/efi</code> + XBOOTLDR; SELinux relabel (enforcing and permissive); SUSE's shim → <code>grub.efi</code> with Secure Boot on (in a VM)</td><td>Secure Boot through shim on Fedora and Ubuntu; restore from a live USB</td><td>GRUB legacy BIOS; encrypted pbkdf2 <code>/boot</code>; Raspberry Pi firmware boot; Limine; rEFInd</td></tr>
   </tbody>
 </table></div>
 <p>Not handled by the restore yet: image-based distros (ostree, transactional), NixOS, ZFS and bcachefs roots, and mdadm RAID.</p>
@@ -214,7 +214,7 @@ sbctl verify</code></pre></div>
       <a href="https://github.com/doug445/linux-backup-system">Source on GitHub</a> ·
       <a href="https://github.com/doug445/linux-backup-system/issues">Issues</a></p>
     <p>Independent project. Not affiliated with Borg, Back In Time, Timeshift, Asahi Linux or any Linux distribution.</p>
-    <p>Copyright © 2026 William MacKinnon. Code under the MIT licence. Page last updated 14 October 2026.</p>
+    <p>Copyright © 2026 William MacKinnon. Code under the MIT licence. Page last updated 29 November 2026.</p>
   </div>
 </footer>
 
