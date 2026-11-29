@@ -152,8 +152,14 @@ fi
 ## --- btrfs send/receive replicas (only when root is btrfs) -------------------
 # Emits "label:mountpoint" for each btrfs source; "/" -> root, "/home" -> home,
 # "/srv/data" -> srv_data. Labels drive the on-disk replica naming and pruning.
+# "/root" -> roothome: openSUSE mounts /root as its own subvolume, and "root"
+# is the system root's label — the two sets would share one name and one
+# retention count (the /root send failed: "could not snapshot /root"), and
+# restore.sh would take a root_home_* for the system root. Two mounts that
+# still map to one label (/a/b and /a_b) are refused by name, not mixed.
 btrfs_sources() {
-    local m cfg
+    local m cfg label
+    local -A seen=()
     for m in "${SOURCES[@]}"; do
         [ "$(findmnt -no FSTYPE "$m" 2>/dev/null)" = btrfs ] || continue
         if bx_source_fully_excluded "$m"; then
@@ -164,7 +170,17 @@ btrfs_sources() {
             log "no replica for $m — snapper-replicate already sends it ($SNAP_DIR/$cfg)" >&2
             continue
         fi
-        if [ "$m" = / ]; then echo "root:/"; else echo "$(echo "${m#/}" | tr / _):$m"; fi
+        case "$m" in
+            /)     label=root ;;
+            /root) label=roothome ;;
+            *)     label=$(echo "${m#/}" | tr / _) ;;
+        esac
+        if [ -n "${seen[$label]:-}" ]; then
+            log "ERROR: no replica for $m — its replica label '$label' is already ${seen[$label]}'s (borg and Back In Time still back it up)" >&2
+            continue
+        fi
+        seen[$label]=$m
+        echo "$label:$m"
     done
 }
 

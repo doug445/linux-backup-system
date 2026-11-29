@@ -503,6 +503,79 @@ grep -q '(u in td)' "$ROOT/testbed/testbed.sh" && ok "fingerprint: a firmware en
 grep -q 'kmsg-early' "$ROOT/testbed/boot-logger.sh" && ok "boot logger: the kernel log reaches the report partition before the boot settles" || bad "boot logger publishes nothing until the boot settles"
 grep -q 'network-online' <(grep -v '^#' "$ROOT/testbed/testbed-boot-logger.service") && bad "boot logger waits for network-online (its early capture starts too late)" || ok "boot logger starts without waiting for the network"
 
+echo "== the disk under a partition: never the first line of a stacked lsblk PKNAME listing"
+# `lsblk -no PKNAME <part>` lists the partition and everything stacked on it; on an
+# unlocked LUKS drive the first line was the partition itself (util-linux 2.42,
+# openSUSE Leap 16.1): deploy called an internal encrypted backup drive unresolved.
+pk=$(grep -nE 'lsblk +-[a-zA-Z]*o +[A-Z,]*PKNAME' "$ROOT"/*.sh "$ROOT"/testbed/*.sh | grep -vE 'lsblk +-[a-zA-Z]*d[a-zA-Z]* |^[^:]+:[0-9]+:[[:space:]]*#' || true)
+[ -z "$pk" ] && ok "every lsblk PKNAME lookup is -d (the device itself) or a sysfs walk (bx_disk_of / disk_of)" || bad "lsblk PKNAME without -d: $pk"
+
+echo "== btrfs replica labels: one per mount, /root (openSUSE's own subvolume) is not the system root"
+# shellcheck disable=SC2034  # SOURCES is read by the eval'd function
+lbl=$( SOURCES=(/ /root /home /srv/data /srv_data /var)
+       findmnt() { echo btrfs; }; bx_source_fully_excluded() { return 1; }; bx_snapper_replicated() { return 1; }
+       log() { echo "log: $*"; }
+       eval "$(awk '/^btrfs_sources\(\) \{/,/^}$/' "$ROOT/borg-backup.sh")"; btrfs_sources 2>"$T/lbl.err" )
+expect "labels: root, roothome, home, srv_data, var — the second srv_data refused" "root:/ roothome:/root home:/home srv_data:/srv/data var:/var" "$(tr '\n' ' ' <<<"$lbl" | sed 's/ $//')"
+grep -q "no replica for /srv_data — its replica label 'srv_data' is already /srv/data's" "$T/lbl.err" && ok "a label collision is refused by name, both mounts named" || bad "label collision not reported: $(cat "$T/lbl.err")"
+grep -q '"$BTRFS_SNAP_DIR"/root_\*\|"$BTRFS_SNAP_DIR"/home_\*' "$ROOT/restore.sh" && bad "restore.sh picks replicas by root_*/home_* (a roothome_* or home_<user>_* replica matches)" || ok "restore.sh picks replicas by root_[0-9]* / home_[0-9]* only"
+
+echo "== openSUSE restore: default subvolume, signed shim chain, no os-prober, initrd-<ver>"
+# openSUSE mounts / with no subvol= — the btrfs default subvolume is the root
+printf 'UUID=aa / btrfs defaults 0 0\nUUID=aa /home btrfs subvol=/@/home 0 0\n' > "$T/fst-suse"
+printf 'UUID=aa / btrfs subvol=root,compress=zstd:1 0 0\n' > "$T/fst-fed"
+printf 'UUID=aa / btrfs rw,subvolid=256 0 0\n' > "$T/fst-id"
+printf '#UUID=aa / btrfs subvol=old 0 0\nUUID=aa / btrfs defaults 0 0\n' > "$T/fst-cmt"
+eval "$(awk '/^rx_fstab_root_names_subvol\(\) \{/,/^}$/' "$ROOT/lib-restore.sh")"
+r=""
+# shellcheck disable=SC2034  # FSTAB is read by the eval'd function
+for f in suse fed id cmt; do FSTAB="$T/fst-$f"; if rx_fstab_root_names_subvol; then r="$r $f:names"; else r="$r $f:default"; fi; done
+expect "fstab / by default subvolume (openSUSE, a commented subvol= line) vs subvol= / subvolid=" " suse:default fed:names id:names cmt:default" "$r"
+grep -q 'btrfs subvolume set-default "$ROOT_DEFAULT_SUBVOL" "$TARGET"' "$ROOT/lib-restore.sh" && grep -q 'FAIL: fstab mounts / by the btrfs default subvolume' "$ROOT/lib-restore.sh" \
+    && ok "restore sets the restored root as the btrfs default subvolume, and verification fails when it is not" || bad "no default-subvolume handling in the restore"
+grep -q '\*suse\*|\*sles\*) *DISTRO_FAMILY=suse' "$ROOT/restore-rebuild-boot.sh" && ok "boot rebuild knows the suse family" || bad "boot rebuild has no suse family"
+si=$(grep -n 'DISTRO_FAMILY" = suse \] && \[ -f "\$edir/EFI/\$bid/shim.efi" \]' "$ROOT/restore-rebuild-boot.sh" | cut -d: -f1)
+gi=$(grep -n 'RESTORE_NO_NVRAM=1: GRUB installed without a firmware entry' "$ROOT/restore-rebuild-boot.sh" | cut -d: -f1)
+[ -n "$si" ] && [ -n "$gi" ] && [ "$si" -lt "$gi" ] && ok "openSUSE with shim: shim-install, ahead of the grub2-install branches (which put an unsigned core on EFI/boot)" || bad "openSUSE shim branch missing or after grub2-install"
+grep -q 'chmod -x /etc/grub.d/30_os-prober' "$ROOT/restore-rebuild-boot.sh" && grep -q 'chmod +x "$_osp"' "$ROOT/restore-rebuild-boot.sh" \
+    && ok "grub.cfg is regenerated without os-prober (it added the source disk's system), and os-prober is switched back on" || bad "os-prober runs during the restore's grub-mkconfig"
+grep -q '"$TARGET"/boot/initrd-\[0-9\]\*' "$ROOT/lib-restore.sh" && ok "verification counts openSUSE's /boot/initrd-<ver> images" || bad "verification misses /boot/initrd-<ver>"
+
+echo "== test bed: a new prepare freezes the suite again"
+awk '/^cmd_prepare\(\) \{/,/^}$/' "$ROOT/testbed/testbed.sh" | grep -q 'rm -rf "${TB_STATE:?}/suite"' \
+    && ok "prepare drops the previous run's frozen suite (a revert → fix → all cycle tested the old copy)" || bad "prepare keeps a stale frozen suite"
+
+echo "== no apostrophe inside a \${var:-default} (bash 5.3 opens a quote there, inside double quotes too)"
+# Two of them pair up and swallow the code between them into one string, and
+# bash -n and shellcheck both pass: the restore's btrfs set-default never ran.
+ap=$(grep -nE "\\\$\\{[A-Za-z_][A-Za-z0-9_]*:?[-+=?][^}]*'[^}]*\\}" "$ROOT"/*.sh "$ROOT"/testbed/*.sh | grep -vE '^[^:]+:[0-9]+:[[:space:]]*#' || true)
+[ -z "$ap" ] && ok "no \${var:-…'…} anywhere in the suite" || bad "apostrophe inside \${var:-…}: $ap"
+
+echo "== openSUSE removable path: shim + signed grub.efi, no fallback.efi NVRAM write"
+grep -q 'shim-install --config-file=/boot/grub2/grub.cfg --no-nvram --removable' "$ROOT/restore-rebuild-boot.sh" \
+    && ok "no firmware entry: shim-install --removable makes EFI/boot boot on its own (fallback.efi would write an entry)" || bad "openSUSE removable path left to fallback.efi"
+# the test bed's removable-chain check and fallback parking, on a SUSE-style ESP
+E="$T/suse-esp"; mkdir -p "$E/m/boot/efi/EFI/BOOT"; printf 'shim MokListRT' > "$E/m/boot/efi/EFI/BOOT/BOOTX64.EFI"; printf 'fb' > "$E/m/boot/efi/EFI/BOOT/fallback.efi"
+# shellcheck disable=SC2034  # read by the eval'd testbed functions
+out=$( TB_MNT="$E/m"; TB_STATE="$E/st"; mkdir -p "$TB_STATE"
+       layout() { case "$1" in FIRMWARE) echo uefi ;; ESP_MOUNT) echo /boot/efi ;; esac; }
+       st_set() { printf '%s\n' "$2" > "$TB_STATE/$1"; }; say() { echo "say: $*"; }; warn() { echo "warn: $*"; }; ledger() { :; }
+       eval "$(awk '/^park_shim_fallback\(\) \{/,/^}$/' "$ROOT/testbed/testbed.sh")"; park_shim_fallback 2>&1 )
+[ -f "$E/m/boot/efi/EFI/BOOT/fallback.efi" ] && ok "SUSE fallback.efi stays while nothing sits beside shim (it is that shim's only way on)" || bad "fallback.efi parked with no loader beside shim: $out"
+printf 'signed grub' > "$E/m/boot/efi/EFI/BOOT/grub.efi"
+# shellcheck disable=SC2034  # read by the eval'd testbed function
+out=$( TB_MNT="$E/m"; TB_STATE="$E/st"
+       layout() { case "$1" in FIRMWARE) echo uefi ;; ESP_MOUNT) echo /boot/efi ;; esac; }
+       say() { echo "say: $*"; }; warn() { echo "warn: $*"; }; ledger() { :; }
+       eval "$(awk '/^park_shim_fallback\(\) \{/,/^}$/' "$ROOT/testbed/testbed.sh")"; park_shim_fallback 2>&1 )
+[ ! -f "$E/m/boot/efi/EFI/BOOT/fallback.efi" ] && [ -f "$E/m/root/restore-test/fallback.efi.parked" ] && ok "SUSE fallback.efi parked once grub.efi sits beside shim (the test boot writes no firmware entry)" || bad "fallback.efi not parked: $out"
+grep -q 'EFI/BOOT/grub\$a.efi" \] && \[ ! -f "\$esp/EFI/BOOT/grub.efi" \]' "$ROOT/testbed/testbed.sh" && ok "test bed: shim + grub.efi (SUSE) is a working removable chain" || bad "test bed requires grubx64.efi beside shim"
+grep -q '/usr/share/qemu/ovmf-x86_64-4m-code.bin' "$ROOT/testbed/testbed.sh" && ok "vmboot finds openSUSE's OVMF (ovmf-x86_64-4m-code.bin)" || bad "vmboot misses openSUSE's OVMF"
+
+echo "== deploy: directories it makes in the user's home belong to the user"
+grep -qE '^\s*mkdir -p "\$USER_HOME' "$ROOT/deploy.sh" && bad "deploy makes a directory in the user's home as root (mkdir -p \$USER_HOME/…)" || ok "no root-owned mkdir -p under \$USER_HOME in deploy"
+grep -q 'mkdir "$_d" && chown "$SUDO_USER:" "$_d"' "$ROOT/deploy.sh" && ok "the user's .config and .config/autostart are created owned by the user" || bad "autostart directory ownership not handled"
+
 echo "== version stamp"
 v=$(sed -n 's/^BX_VERSION="\(.*\)"/\1/p' "$ROOT/backup-common.sh")
 [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] && ok "BX_VERSION=$v is semver" || bad "BX_VERSION '$v'"

@@ -1,6 +1,6 @@
 # Contributing to linux-backup-system
 
-**linux-backup-system 4.2.0**
+**linux-backup-system 4.3.0**
 
 This suite runs as root on every machine it is deployed to and is the last
 line between a dead disk and a rebuilt one. Every added code path is a path
@@ -39,7 +39,7 @@ have.
 | Setup | Status | What to confirm |
 |---|---|---|
 | Fedora, Fedora Asahi Remix (aarch64), Debian / Ubuntu / Mint, Arch / Manjaro / EndeavourOS | ✅ | still worth a report on a different boot layout — the machines are listed in [docs/TESTED-SYSTEMS.md](docs/TESTED-SYSTEMS.md) |
-| **openSUSE** | ❌ — **contributions wanted** | `zypper` package names; a real backup + verify pass |
+| openSUSE Leap 16.1 | ✅ — in a virtual machine (KVM) | a report from Leap on physical hardware, from Tumbleweed or from SLE — the machines are listed in [docs/TESTED-SYSTEMS.md](docs/TESTED-SYSTEMS.md) |
 | **Slackware, Gentoo, Turbolinux, Alpine, Void, NixOS, Solus** — a package manager the map does not know | ❌ **most wanted** | the family token, its non-interactive install command, the package names for borg / Back In Time / Timeshift / the tray, a synthetic `os-release` fixture, and a real backup + verify pass |
 | btrfs root → snapper + send/receive replicas | ✅ | |
 | ext4 root → Timeshift layer | ✅ | |
@@ -57,7 +57,8 @@ have.
 | Bare-metal restore — EndeavourOS, ext4 on LUKS2 (dracut), systemd-boot Type #1 entries, KDE Plasma | ✅ total system restore, booted fully working | a report on another Type #1 setup (Arch with mkinitcpio, a separate `/home`) |
 | Bare-metal restore — Fedora 44 on a 2014 MacBook Pro, btrfs on LUKS2 (dracut, keyfile), encrypted argon2id `/boot` opened by GRUB 2.14 built from source behind shim, SELinux enforcing | ✅ total system restore, booted working (VM boot and real boot) | a report from another machine running a from-source GRUB, or an Intel Mac on another distro |
 | Bare-metal restore — shim Secure Boot; restore from a live USB | ⚠️ under test | `sudo testbed/testbed.sh all`, boot the test drive, `testbed.sh collect` → `VERDICT: PASS`; attach the state directory's `LEDGER.md`, boot report and byte comparison |
-| **Bare-metal restore — Raspberry Pi, GRUB legacy BIOS, encrypted pbkdf2 `/boot`, openSUSE, and the distros the package map does not know** | ❌ not under test — **most wanted** | the same test bed run on that hardware |
+| Bare-metal restore — openSUSE Leap 16.1 in a virtual machine: btrfs root as snapper's snapshot by default subvolume, SUSE's shim → `grub.efi` with Secure Boot on, SELinux enforcing | ✅ total system restore, booted working by the VM's firmware | a report from physical hardware, Tumbleweed, or a LUKS-encrypted openSUSE root |
+| **Bare-metal restore — Raspberry Pi, GRUB legacy BIOS, encrypted pbkdf2 `/boot`, and the distros the package map does not know** | ❌ not under test — **most wanted** | the same test bed run on that hardware |
 | Apple Silicon restore over a fresh Asahi install — never bare metal: Asahi installer from macOS first, then this backup restored over it | ✅ | a report from an M2 or later, or with the current release, is still welcome |
 
 ### Wanted: setups the restore does not handle yet

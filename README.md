@@ -149,9 +149,9 @@ are [docs/STATUS.md](docs/STATUS.md); the machines are
 
 | | ✅ verified | ❌ wanted |
 |---|---|---|
-| **Distros** | Fedora, **Fedora Asahi Remix (aarch64)**, Debian / Ubuntu / Linux Mint, Arch / Manjaro / EndeavourOS | openSUSE; Slackware, Gentoo, Alpine, Void, NixOS, Solus (package managers the map does not know) |
-| **Root filesystems** | btrfs (subvolumes, swapfile), ext4, root on LUKS2 (sd-encrypt), LVM-on-LUKS | xfs, f2fs |
-| **Boot layouts** | GRUB (EFI), systemd-boot (Type #1 and UKI), UKIs from dracut / kernel-install / mkinitcpio, Secure Boot with sbctl keys (booted with Secure Boot on, systemd-boot signed and started by the firmware directly), encrypted argon2id `/boot`, plain `/boot`, ESP at `/efi` + XBOOTLDR, SELinux relabel (enforcing and permissive), Apple Silicon over a fresh Asahi install | GRUB legacy BIOS, encrypted pbkdf2 `/boot`, Raspberry Pi firmware boot, Limine, rEFInd; ⚠️ Secure Boot through shim, restore from a live USB |
+| **Distros** | Fedora, **Fedora Asahi Remix (aarch64)**, Debian / Ubuntu / Linux Mint, Arch / Manjaro / EndeavourOS, **openSUSE Leap 16.1 (in a virtual machine)** | openSUSE on physical hardware, Tumbleweed; Slackware, Gentoo, Alpine, Void, NixOS, Solus (package managers the map does not know) |
+| **Root filesystems** | btrfs (subvolumes, swapfile; openSUSE's snapshot root as the default subvolume — VM), ext4, root on LUKS2 (sd-encrypt), LVM-on-LUKS | xfs, f2fs |
+| **Boot layouts** | GRUB (EFI), systemd-boot (Type #1 and UKI), UKIs from dracut / kernel-install / mkinitcpio, Secure Boot with sbctl keys (booted with Secure Boot on, systemd-boot signed and started by the firmware directly), SUSE's shim → `grub.efi` (booted with Secure Boot on — VM), encrypted argon2id `/boot`, plain `/boot`, ESP at `/efi` + XBOOTLDR, SELinux relabel (enforcing and permissive), Apple Silicon over a fresh Asahi install | GRUB legacy BIOS, encrypted pbkdf2 `/boot`, Raspberry Pi firmware boot, Limine, rEFInd; ⚠️ Secure Boot through shim, restore from a live USB |
 
 A ❌ row turns ⚠️ when it is under test on real hardware and ✅ when
 `testbed.sh collect` has returned `VERDICT: PASS` for it — a `PASS-VM` (a
@@ -227,7 +227,7 @@ them.
 
 MIT — see [LICENSE](LICENSE).
 
-- **Version:** 4.2.0
+- **Version:** 4.3.0
 - **Author:** William MacKinnon ([doug445](https://github.com/doug445))
 - **Email:** spilled-bowline0j@icloud.com
 - **Repository:** https://github.com/doug445/linux-backup-system

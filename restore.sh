@@ -363,17 +363,17 @@ do_btrfs_receive() {
 
     # List root snapshots
     echo -e "${CYAN}Root snapshots:${NC}"
-    ls -d "$BTRFS_SNAP_DIR"/root_* 2>/dev/null || echo "  (none)"
+    ls -d "$BTRFS_SNAP_DIR"/root_[0-9]* 2>/dev/null || echo "  (none)"
     echo ""
     echo -e "${CYAN}Home snapshots:${NC}"
-    ls -d "$BTRFS_SNAP_DIR"/home_* 2>/dev/null || echo "  (none)"
+    ls -d "$BTRFS_SNAP_DIR"/home_[0-9]* 2>/dev/null || echo "  (none)"
     echo ""
 
     echo "Enter the root snapshot to restore (e.g., root_20260404_141542):"
     echo -en "Root snapshot [latest]: "
     read -r root_snap
     if [ -z "$root_snap" ]; then
-        root_snap=$(ls -d "$BTRFS_SNAP_DIR"/root_* 2>/dev/null | sort | tail -1)
+        root_snap=$(ls -d "$BTRFS_SNAP_DIR"/root_[0-9]* 2>/dev/null | sort | tail -1)
         root_snap=$(basename "$root_snap")
     fi
     [ -d "$BTRFS_SNAP_DIR/$root_snap" ] || fatal "Snapshot not found: $BTRFS_SNAP_DIR/$root_snap"
@@ -381,7 +381,7 @@ do_btrfs_receive() {
     echo -en "Home snapshot [latest]: "
     read -r home_snap
     if [ -z "$home_snap" ]; then
-        home_snap=$(ls -d "$BTRFS_SNAP_DIR"/home_* 2>/dev/null | sort | tail -1)
+        home_snap=$(ls -d "$BTRFS_SNAP_DIR"/home_[0-9]* 2>/dev/null | sort | tail -1)
         home_snap=$(basename "$home_snap")
     fi
 

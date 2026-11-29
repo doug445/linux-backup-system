@@ -20,7 +20,7 @@ Two columns, two different claims:
 **Unless every row that describes your machine is ✅ in the Bare-metal restore
 column, use the suite for testing only — not in production.**
 
-**Verified on 10 tested systems**, restored and VM-booted on an eleventh (the M2 Max, `PASS-VM`) — the machines behind the rows: [TESTED-SYSTEMS.md](TESTED-SYSTEMS.md).
+**Verified on 10 tested systems**, restored and VM-booted on an eleventh (the M2 Max, `PASS-VM`), and openSUSE Leap 16.1 restored and booted by the firmware of a **virtual machine** (KVM, Secure Boot on, `VERDICT: PASS`) — the machines behind the rows: [TESTED-SYSTEMS.md](TESTED-SYSTEMS.md).
 
 **Distros**
 
@@ -30,7 +30,7 @@ column, use the suite for testing only — not in production.**
 | Fedora Asahi Remix (Apple Silicon, aarch64) | ✅ | ✅ over a fresh Asahi install (never bare metal — see the FAQ); M2 Max: restored onto a disk image and booted in a VM, `PASS-VM` (2026-09-18) |
 | Debian / Ubuntu / Linux Mint | ✅ | ✅ |
 | Arch / Manjaro / EndeavourOS | ✅ | ✅ |
-| openSUSE (Leap / Tumbleweed) | ❌ — **contributions wanted**, see [Contributing](../README.md#contributing) | ❌ not under test |
+| openSUSE Leap 16.1 | ✅ — in a virtual machine (KVM) | ✅ — in a virtual machine: restored, booted by the VM's own firmware with Secure Boot on, `VERDICT: PASS` (2026-11-28); physical hardware and Tumbleweed not yet |
 | **Slackware, Gentoo, Turbolinux, Alpine, Void, NixOS, Solus** — package managers the map does not know yet (`slackpkg`, `emerge`, `apk`, `xbps`, `nix`, `eopkg`) | ❌ — **contributions wanted**, see [Contributing](../README.md#contributing) | ❌ not under test |
 
 **Root filesystems** (this picks the local-snapshot engine — see Layers)
@@ -38,6 +38,7 @@ column, use the suite for testing only — not in production.**
 | Root fs | Local-snapshot engine | Backup + verify | Bare-metal restore |
 |---|---|:--:|:--:|
 | btrfs (subvolumes, swapfile) | btrfs send/receive (`borg-backup.sh`) | ✅ | ✅ |
+| btrfs, root = snapper's snapshot mounted as the **default subvolume** (openSUSE: `/` from `@/.snapshots/1/snapshot`, no `subvol=` in fstab; `/root` its own subvolume) — the restore sets the default subvolume and verifies it | btrfs send/receive (`borg-backup.sh`) | ✅ (VM) | ✅ (VM) |
 | ext4 | Timeshift (`timeshift-backup.sh`) | ✅ | ✅ |
 | xfs / f2fs / anything else | Timeshift | ❌ — **contributions wanted** | ❌ not under test |
 | root on LUKS2, unlocked by sd-encrypt (`rd.luks.name=` + `crypttab.initramfs`) | — | ✅ | ✅ |
@@ -52,6 +53,7 @@ column, use the suite for testing only — not in production.**
 | UKI rebuilt by dracut or kernel-install | ✅ | ✅ |
 | **Secure Boot with your own keys** (sbctl) — the rebuilt loader and UKIs re-signed; booted with Secure Boot **on** from the restored drive on Manjaro (mkinitcpio UKIs) and on Fedora 44 on a System76 Oryx Pro (kernel-install UKIs signed by ukify with the db key, systemd-boot started by the firmware directly, no shim) | ✅ | ✅ |
 | Secure Boot through shim (Fedora, Ubuntu) | ✅ | ⚠️ |
+| Secure Boot through SUSE's shim (openSUSE: shim → the signed `grub.efi`, laid out again by `shim-install`) — booted with Secure Boot **on** from the restored drive | ✅ (VM) | ✅ (VM) |
 | GRUB (EFI) | ✅ | ✅ |
 | GRUB (legacy BIOS) | ❌ — **contributions wanted** | ❌ not under test |
 | Standard `vmlinuz` + `initramfs` (non-UKI) | ✅ | ✅ |
@@ -64,6 +66,7 @@ column, use the suite for testing only — not in production.**
 | rEFInd — `refind-install`, or binary + firmware boot entry | ❌ — **contributions wanted** | ❌ not under test |
 | SELinux restore relabel on Linux Mint (SELinux permissive) — `/.autorelabel` on the restored system: the first boot relabeled every file and rebooted once, then booted clean | ✅ | ✅ |
 | SELinux restore relabel on Fedora (SELinux enforcing) — `/.autorelabel` on the restored system: the first boot relabeled every file and rebooted once, then booted clean and enforcing | ✅ | ✅ |
+| SELinux restore relabel on openSUSE Leap 16.1 (SELinux enforcing) — relabeled in the initramfs and by per-subvolume units, no extra reboot | ✅ (VM) | ✅ (VM) |
 | Restore from an **installed system** onto a second disk, the original disk still installed — no NVRAM writes, nothing written to the original disk | — | ✅ |
 | Restore from a live USB | — | ⚠️ |
 | Apple Silicon (Asahi) restore — **never bare metal**: reinstall with the Asahi installer from macOS, then restore over the fresh install (see [FAQ](FAQ.md#can-i-run-it-on-apple-silicon)) | ✅ | ✅ |

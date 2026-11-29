@@ -589,6 +589,14 @@ cmd_prepare() {
     # every tool prepare + format run, checked (and installed) BEFORE the drive is touched
     bx_ensure_deps sgdisk wipefs cryptsetup mkfs.vfat "mkfs.$(layout ROOT_FS)" | sed 's/^/[testbed] /'
     [ "${PIPESTATUS[0]}" -eq 0 ] || die "missing tools — install them and re-run prepare"
+    # A new wipe is a new test: the suite is frozen again at its restore. The
+    # state directory lives on until a collect, and a revert → fix → all cycle
+    # restored with the copy frozen by the FIRST run — the fix never ran (found
+    # on openSUSE Leap 16.1).
+    if [ -d "$TB_STATE/suite" ]; then
+        rm -rf "${TB_STATE:?}/suite" "$TB_STATE/suite-version"
+        say "the previous run's frozen suite dropped — this test freezes the checkout as it is now"
+    fi
     unmount_target    # a previous run's mounts, volume group and containers on the test drive
     if same_disk; then prepare_same_disk; else
     local m; for m in $(lsblk -rnpo MOUNTPOINTS "$t" 2>/dev/null | grep .); do umount "$m" || die "cannot unmount $m on the test drive (a shell inside it?)"; done
@@ -768,11 +776,14 @@ cmd_format() {
     esac || die "mkfs root"
     if [ "$(layout ROOT_FS)" = btrfs ]; then
         mkdir -p /run/tb-top; mount "$root_blk" /run/tb-top || die "mount top level"
+        # Parents before children: openSUSE mounts / from @/.snapshots/1/snapshot,
+        # INSIDE the /.snapshots subvolume — created in mount order, mkdir -p made
+        # @/.snapshots a directory and its own subvolume create then died ("File exists").
         while IFS='=' read -r mnt sv; do
             name=${sv#/}; [ -n "$name" ] || continue
             mkdir -p "/run/tb-top/$(dirname "$name")"
             btrfs subvolume create "/run/tb-top/$name" >/dev/null || die "subvolume $name"
-        done < <(layout_all SUBVOL)
+        done < <(layout_all SUBVOL | awk -F= '{print length($2) "\t" $0}' | sort -n -k1,1 | cut -f2-)
         umount /run/tb-top
     fi
     if has_role home; then
@@ -1232,7 +1243,8 @@ check_removable_chain() {
     case "$(uname -m)" in x86_64) a=x64 ;; aarch64) a=aa64 ;; *) return 0 ;; esac
     esp="$TB_MNT$(layout ESP_MOUNT)"; fb="$esp/EFI/BOOT/BOOT${a^^}.EFI"
     [ -f "$fb" ] || { warn "no removable-path loader EFI/BOOT/BOOT${a^^}.EFI on the test drive — the firmware menu cannot start it"; return 0; }
-    if grep -aq MokListRT "$fb" && [ ! -f "$esp/EFI/BOOT/grub$a.efi" ]; then
+    # Fedora's shim loads grub<arch>.efi beside it, SUSE's grub.efi
+    if grep -aq MokListRT "$fb" && [ ! -f "$esp/EFI/BOOT/grub$a.efi" ] && [ ! -f "$esp/EFI/BOOT/grub.efi" ]; then
         warn "EFI/BOOT/BOOT${a^^}.EFI is shim and there is no EFI/BOOT/grub$a.efi beside it — shim finds no loader; the test boot WILL fail (the restore's boot rebuild should have copied this ESP's GRUB there)"
         st_set removable-chain FAIL; return 0
     fi
@@ -1312,8 +1324,11 @@ park_shim_fallback() {
     local esp f
     [ "$(layout FIRMWARE)" = uefi ] || return 0
     esp="$TB_MNT$(layout ESP_MOUNT)"
-    for f in "$esp"/EFI/BOOT/fb*.efi "$esp"/EFI/BOOT/FB*.EFI; do
+    # fb<arch>.efi (Fedora, Debian); SUSE's fallback.efi only once a loader sits
+    # beside shim — without one, fallback is the only way that shim boots on
+    for f in "$esp"/EFI/BOOT/fb*.efi "$esp"/EFI/BOOT/FB*.EFI "$esp"/EFI/BOOT/fallback.efi; do
         [ -f "$f" ] || continue
+        case "${f##*/}" in fallback.efi) compgen -G "$esp/EFI/BOOT/grub*.efi" >/dev/null || continue ;; esac
         mkdir -p "$TB_MNT/root/restore-test"
         mv -f "$f" "$TB_MNT/root/restore-test/$(basename "$f").parked"
         ledger test "test drive: shim fallback ${f#"$TB_MNT"} parked in /root/restore-test — it would write a firmware boot entry on this machine" "test drive only"
@@ -1410,7 +1425,7 @@ vm_firmware() { # "code" or "code<TAB>vars"; nothing when none is installed
     case "$(uname -m)" in
         x86_64)
             for c in /usr/share/edk2/ovmf/OVMF.stateless.fd /usr/share/OVMF/OVMF.stateless.fd; do [ -r "$c" ] && { echo "$c"; return 0; }; done
-            for c in /usr/share/edk2/ovmf/OVMF_CODE.fd /usr/share/OVMF/OVMF_CODE_4M.fd /usr/share/OVMF/OVMF_CODE.fd /usr/share/edk2/x64/OVMF_CODE.4m.fd /usr/share/edk2-ovmf/x64/OVMF_CODE.fd /usr/share/qemu/ovmf-x86_64-code.bin; do
+            for c in /usr/share/edk2/ovmf/OVMF_CODE.fd /usr/share/OVMF/OVMF_CODE_4M.fd /usr/share/OVMF/OVMF_CODE.fd /usr/share/edk2/x64/OVMF_CODE.4m.fd /usr/share/edk2-ovmf/x64/OVMF_CODE.fd /usr/share/qemu/ovmf-x86_64-code.bin /usr/share/qemu/ovmf-x86_64-4m-code.bin; do
                 [ -r "$c" ] || continue
                 for v in "${c/CODE/VARS}" "${c/code/vars}"; do [ "$v" != "$c" ] && [ -r "$v" ] && { printf '%s\t%s\n' "$c" "$v"; return 0; }; done
             done ;;

@@ -1248,8 +1248,12 @@ detect_schedule_mode() {
     if [[ "$src" == /dev/mapper/* ]]; then
         src=$(cryptsetup status "${src#/dev/mapper/}" 2>/dev/null | awk "/device:/{print \$2}" || true)
     fi
-    base=$(lsblk -no PKNAME "$src" 2>/dev/null | head -1 || true)
-    [ -n "$base" ] || base=$(basename "${src:-none}")
+    # The whole disk, walked through sysfs: `lsblk -no PKNAME <partition>`
+    # lists the partition AND what is stacked on it — an unlocked LUKS drive
+    # gives two lines, the mapping's parent (the partition itself) first on
+    # util-linux 2.42 — and `head -1` took the partition for the disk: an
+    # internal encrypted backup drive came out "unresolved" and ad-hoc.
+    base=$(bx_disk_of "$src" 2>/dev/null || true); base=$(basename "${base:-${src:-none}}")
     rm=$(cat "/sys/block/$base/removable" 2>/dev/null || echo 0)
     hp=$(lsblk -dno HOTPLUG "/dev/$base" 2>/dev/null | head -1 | tr -d "[:space:]" || true)
     tran=$(lsblk -dno TRAN "/dev/$base" 2>/dev/null | head -1 | tr -d "[:space:]" || true)
@@ -1568,7 +1572,17 @@ if [ -n "$tray_unit" ]; then
     rm -f "$USER_HOME/.config/autostart/backup-tray.desktop"
     log "  the tray is started by the user unit $(basename "$tray_unit") — no autostart entry (it would start a second one)"
 else
-    mkdir -p "$USER_HOME/.config/autostart"
+    # Each missing directory is made the user's: mkdir -p as root left a new
+    # ~/.config/autostart (and a new ~/.config) root-owned — the desktop could
+    # not write its own autostart entries there (the restore test bed's boot
+    # report flagged it on openSUSE Leap 16.1, a user with no autostart yet).
+    # A root-owned one an earlier deploy made is handed back.
+    for _d in "$USER_HOME/.config" "$USER_HOME/.config/autostart"; do
+        if [ ! -d "$_d" ]; then mkdir "$_d" && chown "$SUDO_USER:" "$_d"
+        elif [ "$(stat -c %u "$_d")" = 0 ] && [ "$(id -u "$SUDO_USER")" != 0 ]; then
+            chown "$SUDO_USER:" "$_d" && log "  $_d was root's (made by an earlier deploy) — now $SUDO_USER's"
+        fi
+    done
     cp "$SCRIPT_DIR/backup-tray.desktop" "$USER_HOME/.config/autostart/"
     chown "$SUDO_USER:" "$USER_HOME/.config/autostart/backup-tray.desktop"
 fi

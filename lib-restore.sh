@@ -443,8 +443,41 @@ if grep -v '^\s*#' "$FSTAB" | grep -q 'backup-crypt'; then
     log "  Commented out backup partition entry"
 fi
 
+# openSUSE mounts / with no subvol= at all: the root is the btrfs DEFAULT
+# subvolume (snapper's current snapshot, @/.snapshots/1/snapshot), and GRUB's
+# stub finds /boot/grub2 relative to it too (btrfs_relative_path). A new
+# filesystem's default is the top level — the restored disk would mount the
+# wrong tree as /. The subvolume this restore was mounted on becomes the default.
+ROOT_DEFAULT_SUBVOL=""
+if [ "$TARGET_ROOT_FSTYPE" = btrfs ] && ! rx_fstab_root_names_subvol; then
+    ROOT_DEFAULT_SUBVOL=$(btrfs inspect-internal rootid "$TARGET" 2>/dev/null || true)
+    _cur=$(btrfs subvolume get-default "$TARGET" 2>&1 || true); log "  btrfs default subvolume now: $_cur"; _cur=$(awk '$1 == "ID" {print $2; exit}' <<<"$_cur")
+    if [ -z "$ROOT_DEFAULT_SUBVOL" ]; then
+        warn "  the restored fstab mounts / with no subvol= (the btrfs default subvolume), and the id of the subvolume at $TARGET is unreadable — set it by hand: btrfs subvolume set-default <id> $TARGET"
+    elif [ "$_cur" = "$ROOT_DEFAULT_SUBVOL" ]; then
+        log "  btrfs default subvolume: already $ROOT_DEFAULT_SUBVOL (${ROOT_SUBVOL:-the restored root}) — fstab mounts / without subvol="
+    else
+        _o=""; _rc=0
+        _o=$(btrfs subvolume set-default "$ROOT_DEFAULT_SUBVOL" "$TARGET" 2>&1) || _rc=$?
+        if [ "$_rc" = 0 ]; then
+            log "  btrfs default subvolume: $_cur → $ROOT_DEFAULT_SUBVOL (${ROOT_SUBVOL:-the restored root}) — fstab mounts / without subvol=, so / is whatever the default is"
+        else
+            warn "  could not make subvolume $ROOT_DEFAULT_SUBVOL the btrfs default (rc $_rc: ${_o:-no output}) — the restored system would mount the top level as /"
+        fi
+    fi
+fi
+
 log "--- NEW fstab ---"
 cat "$FSTAB"
+}
+
+# rx_fstab_root_names_subvol — the restored fstab's / entry picks its subvolume
+# itself (subvol= or subvolid=); without one, / is the btrfs default subvolume
+rx_fstab_root_names_subvol() {
+    case ",$(awk '$1 !~ /^#/ && $2 == "/" {print $4; exit}' "$FSTAB")," in
+        *,subvol=*|*,subvolid=*) return 0 ;;
+    esac
+    return 1
 }
 
 # rx_fix_crypttab — the restored crypttab, pointed at the new containers
@@ -917,6 +950,19 @@ while IFS=$'\t' read -r kind val; do
     fi
 done < <(cl_table_refs "$FSTAB" 1)
 
+# / with no subvol= in fstab is the btrfs default subvolume (openSUSE): it must
+# be the tree this restore wrote, or the restored system mounts another one.
+if [ "$TARGET_ROOT_FSTYPE" = btrfs ] && ! rx_fstab_root_names_subvol; then
+    _want=$(btrfs inspect-internal rootid "$TARGET" 2>/dev/null || true)
+    _cur=$(btrfs subvolume get-default "$TARGET" 2>/dev/null | awk '{print $2}' || true)
+    if [ -n "$_want" ] && [ "$_cur" = "$_want" ]; then
+        log "  OK: fstab mounts / by the btrfs default subvolume — $_cur, the restored root (${ROOT_SUBVOL:-?})"
+    else
+        error "  FAIL: fstab mounts / by the btrfs default subvolume, which is ${_cur:-unreadable}, not the restored root ${_want:-?} (${ROOT_SUBVOL:-?}) — fix: btrfs subvolume set-default ${_want:-<id>} $TARGET"
+        ERRORS=$((ERRORS + 1))
+    fi
+fi
+
 # Verify crypttab references
 if [ -f "$CRYPTTAB" ] && [ "$HAS_LUKS" = true ]; then
     log "Verifying crypttab references..."
@@ -1039,7 +1085,7 @@ log "Verifying initramfs..."
 # kernel and initramfs in one file. Checking the first two alone reported "no
 # kernels" on every kernel-install host.
 INITRD_COUNT=0; VMLINUZ_COUNT=0; UKI_COUNT=0
-for f in "$TARGET"/boot/initrd.img-* "$TARGET"/boot/initramfs-*.img "$TARGET"/boot/*/*/initrd "$TARGET"/efi/*/*/initrd "$TARGET"/boot/efi/*/*/initrd; do
+for f in "$TARGET"/boot/initrd.img-* "$TARGET"/boot/initramfs-*.img "$TARGET"/boot/initrd-[0-9]* "$TARGET"/boot/*/*/initrd "$TARGET"/efi/*/*/initrd "$TARGET"/boot/efi/*/*/initrd; do
     [ -f "$f" ] || continue
     echo "$f" | grep -q 'fallback' && continue
     INITRD_COUNT=$((INITRD_COUNT + 1))

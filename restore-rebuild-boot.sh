@@ -72,6 +72,7 @@ if [ -f /etc/os-release ]; then
         *debian*|*ubuntu*|*mint*) DISTRO_FAMILY=debian ;;
         *fedora*|*rhel*|*centos*) DISTRO_FAMILY=fedora ;;
         *arch*)                   DISTRO_FAMILY=arch ;;
+        *suse*|*sles*)            DISTRO_FAMILY=suse ;;
     esac
 fi
 ARCH=$(uname -m)
@@ -235,7 +236,7 @@ efi_boot_entry() {
         return 0
     fi
     src=$(findmnt -no SOURCE "$ESP" 2>/dev/null); kn=$(basename "$(readlink -f "$src" 2>/dev/null)")
-    disk=$(lsblk -npo PKNAME "$src" 2>/dev/null | head -1)
+    disk=$(disk_of "$src")   # not `lsblk PKNAME`: it lists every device stacked on $src too
     part=$(cat "/sys/class/block/$kn/partition" 2>/dev/null || true)
     puuid=$(lsblk -no PARTUUID "$src" 2>/dev/null | head -1)
     rel="\\${loader#"$ESP"/}"; rel="${rel//\//\\}"
@@ -416,7 +417,7 @@ else
         say "Debian family — update-initramfs, one kernel at a time (newest first)"
         debian_initramfs_all
     elif command -v dracut >/dev/null 2>&1; then
-        say "Fedora family — dracut --regenerate-all --force"
+        say "dracut (Fedora / openSUSE family) — dracut --regenerate-all --force"
         if ! run dracut --regenerate-all --force; then
             for kv in "${KVERS[@]}"; do run dracut --force "/boot/initramfs-$kv.img" "$kv"; done
         fi
@@ -564,6 +565,26 @@ if [ "$USES_GRUB" = true ]; then
                     runsh "sed -i -E 's/(search .*--fs-uuid --set=dev )$_have/\\1$_want/; s|^set prefix=.*|set prefix=$_pfx|' '$_stub'"
                 fi
             fi
+        elif [ "$DISTRO_FAMILY" = suse ] && [ -f "$edir/EFI/$bid/shim.efi" ] && command -v shim-install >/dev/null 2>&1; then
+            # openSUSE / SLE: firmware → EFI/<id>/shim.efi → the SIGNED grub.efi
+            # (SUSE's shim loads grub.efi, never grubx64.efi), whose stub
+            # EFI/<id>/grub.cfg finds /boot/grub2 by fs uuid; with no firmware
+            # entry, EFI/boot/bootx64.efi is shim and fallback.efi recreates the
+            # entry from boot.csv. grub2-install --removable put an UNSIGNED core
+            # on EFI/boot/bootx64.efi — Secure Boot refuses it, and the firmware
+            # of a new disk starts exactly that file (found by the restore test
+            # bed on Leap 16.1). shim-install lays the signed chain out the way
+            # the installer did; it replaces bootx64.efi only while that is SUSE's.
+            say "openSUSE/SLE with shim on the ESP — shim-install (the signed shim → grub.efi chain, as installed), not $gi"
+            _si=(shim-install --config-file=/boot/grub2/grub.cfg); [ "$NO_NVRAM" = 1 ] && _si+=(--no-nvram)
+            run "${_si[@]}" || warn "shim-install failed — the ESP keeps the restored signed loaders; if it does not boot: zypper in -f shim grub2-x86_64-efi, then shim-install"
+            # No firmware entry: the disk is started from the firmware menu through
+            # EFI/boot, where shim finds no grub.efi and runs fallback.efi — which
+            # WRITES a firmware entry at that first boot. --removable puts shim,
+            # the signed grub.efi and the stub there, the way shim-install lays out
+            # a removable install (its own grub2-install never touches EFI/boot).
+            [ "$NO_NVRAM" = 1 ] && { run shim-install --config-file=/boot/grub2/grub.cfg --no-nvram --removable \
+                || warn "shim-install --removable failed — booted from the firmware menu, EFI/boot's shim runs fallback.efi, which writes a firmware entry"; }
         elif [ -n "$gi" ] && [ "$NO_NVRAM" = 1 ]; then
             say "RESTORE_NO_NVRAM=1: GRUB installed without a firmware entry, at the removable-media path"
             run "$gi" --target="$gt" --efi-directory="$edir" --bootloader-id="$bid" --recheck --no-nvram
@@ -601,12 +622,20 @@ if [ "$USES_GRUB" = true ]; then
             warn "could not determine BIOS boot disk for grub-install (from $boot_src)"
         fi
     fi
-    # Regenerate config
+    # Regenerate config — without os-prober: in a restore it finds the SOURCE
+    # system on a disk that is still attached (an installed-system restore, the
+    # test bed) and adds a menu entry that boots it. openSUSE runs it
+    # (GRUB_DISABLE_OS_PROBER="false"), and its /etc/default/grub wins over the
+    # environment; the restored system's own next grub update brings the entry
+    # back if it is wanted.
+    _osp=""
+    if ! (( DRY )) && [ -x /etc/grub.d/30_os-prober ]; then chmod -x /etc/grub.d/30_os-prober && _osp=/etc/grub.d/30_os-prober && say "os-prober off for this grub.cfg (it would add the source disk's system)"; fi
     if command -v update-grub >/dev/null 2>&1; then run update-grub
     elif [ -f /boot/grub2/grub.cfg ] && command -v grub2-mkconfig >/dev/null 2>&1; then run grub2-mkconfig -o /boot/grub2/grub.cfg
     elif command -v grub-mkconfig >/dev/null 2>&1; then run grub-mkconfig -o /boot/grub/grub.cfg
     elif command -v grub2-mkconfig >/dev/null 2>&1; then run grub2-mkconfig -o /boot/grub2/grub.cfg
     else warn "no grub config generator found"; fi
+    [ -n "$_osp" ] && chmod +x "$_osp"
     # A rebuilt local core reads the config under its own prefix, which need not
     # be the one the distro generator just wrote (a from-source grub-install
     # reads /boot/grub/ on Fedora, whose generator writes /boot/grub2/). The
@@ -714,7 +743,7 @@ if [ "$USES_LIMINE" = true ]; then
             efi_boot_entry Limine "$dest"
         fi
     else
-        disk=$(lsblk -npo PKNAME "$boot_src" 2>/dev/null | head -1)
+        disk=$(disk_of "$boot_src")
         if [ -n "$disk" ] && command -v limine >/dev/null 2>&1; then
             run limine bios-install "$disk"
         else
