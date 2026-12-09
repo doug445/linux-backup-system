@@ -91,6 +91,12 @@ LUKS_LOG = "/var/log/luks-header-backup.log"
 
 ICON_SIZE = 22
 
+# Icon names are looked up in the desktop's icon theme BEFORE the
+# set_icon_theme_path() dir, so they must be names no theme ships: Papirus
+# has apps/idle.svg (Python IDLE), which put a Python logo in the tray.
+ICON_ACTIVE = "linux-backup-system-active"
+ICON_IDLE = "linux-backup-system-idle"
+
 SVG_TEMPLATE = """<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" viewBox="0 0 {size} {size}">
   <rect x="1" y="1" width="{inner}" height="{inner}" rx="4" ry="4"
         fill="{bg}" stroke="{stroke}" stroke-width="1"/>
@@ -380,8 +386,8 @@ def is_luks_header_running():
 
 class BackupIndicator:
     def __init__(self):
-        self.icon_active = make_icon("active", "#FFD700", "#000000", "#DAA520")
-        self.icon_idle = make_icon("idle", "#3C3C3C", "#6C6C6C", "#2A2A2A")
+        self.icon_active = make_icon(ICON_ACTIVE, "#FFD700", "#000000", "#DAA520")
+        self.icon_idle = make_icon(ICON_IDLE, "#3C3C3C", "#6C6C6C", "#2A2A2A")
         icon_dir = os.path.dirname(self.icon_active)
 
         self.indicator = AppIndicator3.Indicator.new(
@@ -550,7 +556,7 @@ class BackupIndicator:
         if effectively_active and not self.is_active:
             self.is_active = True
             self.active_start_time = now
-            self.indicator.set_icon_full("active", "Backup running")
+            self.indicator.set_icon_full(ICON_ACTIVE, "Backup running")
 
         if effectively_active:
             elapsed = int(now - self.active_start_time)
@@ -561,10 +567,10 @@ class BackupIndicator:
         elif not effectively_active and self.is_active:
             self.is_active = False
             self.active_sources = set()
-            self.indicator.set_icon_full("idle", "Idle")
+            self.indicator.set_icon_full(ICON_IDLE, "Idle")
             self.status_item.set_label("✅ Idle — safe to unmount")
         else:
-            self.indicator.set_icon_full("idle", "Idle")
+            self.indicator.set_icon_full(ICON_IDLE, "Idle")
 
         # Update disk usage label. Only a live mount: statvfs on the empty
         # mountpoint directory reports the ROOT filesystem, so an unplugged
