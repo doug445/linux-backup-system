@@ -49,10 +49,6 @@ set -euo pipefail
 # call below discards: a silent hang, then "Could not list archives".
 export BORG_UNKNOWN_UNENCRYPTED_REPO_ACCESS_IS_OK=yes
 export BORG_RELOCATED_REPO_ACCESS_IS_OK=yes
-# borg's security and cache directories go to a temporary directory: on a live
-# USB /root is tmpfs anyway, on an installed system they would be written to
-# the running system's own disk.
-[ -n "${BORG_BASE_DIR:-}" ] || { BORG_BASE_DIR=$(mktemp -d /tmp/borg-restore-base.XXXXXX); export BORG_BASE_DIR; }
 
 # Full logging — capture everything for debugging
 RESTORE_LOG="/tmp/borg-restore-$(date +%Y%m%d_%H%M%S).log"
@@ -134,6 +130,11 @@ USAGE
     (( HELP )) && exit 0
     exit 1
 fi
+
+# borg's security and cache directories go to a temporary directory: on a live
+# USB /root is tmpfs anyway, on an installed system they would be written to
+# the running system's own disk.
+[ -n "${BORG_BASE_DIR:-}" ] || { BORG_BASE_DIR=$(mktemp -d /tmp/borg-restore-base.XXXXXX); export BORG_BASE_DIR; }
 
 [ -d "$TARGET" ] || fatal "Target $TARGET does not exist"
 [ -d "$BORG_REPO" ] || fatal "Borg repo $BORG_REPO does not exist"

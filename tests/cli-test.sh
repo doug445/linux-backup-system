@@ -82,6 +82,10 @@ for a in "--help 0" "--bogus 2"; do      # answered before it goes to the backgr
     timeout 10 python3 "$ROOT/backup-tray.py" "${a% *}" >/dev/null 2>&1 </dev/null; expect "backup-tray ${a% *}: exit" "${a#* }" $?
 done
 
+n=$(find /tmp -maxdepth 1 -name 'borg-restore-base.*' 2>/dev/null | wc -l)
+rm -f "$(bash "$ROOT/borg-restore.sh" --help </dev/null 2>&1 | sed -n 's/^Full restore log: //p')"
+expect "borg-restore.sh --help leaves no directory in /tmp" "$n" "$(find /tmp -maxdepth 1 -name 'borg-restore-base.*' 2>/dev/null | wc -l)"
+
 echo "== restore.sh: a failed restore is reported and is the exit status"
 # The launcher with the two restore scripts replaced; each stub exits with the
 # number given for its step. Nothing is restored.
