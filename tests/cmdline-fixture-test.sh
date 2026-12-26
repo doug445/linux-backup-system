@@ -396,6 +396,30 @@ mk "$T/xe/etc/kernel/cmdline" "root=/dev/mapper/root resume=UUID=$NR resume_offs
 expect "without extra ids the root fs is reported undeclared" "uuid $NR" "$(cl_carrier_mismatches "$T/xe" | cut -f3,4 | tr '\t' ' ')"
 expect "CL_EXTRA_EXPECTED declares it (uppercase given)" "" "$(CL_EXTRA_EXPECTED="${NR^^}" cl_carrier_mismatches "$T/xe")"
 
+# fstab mounts / by mapper path and the boot entries say root=UUID=<fs>: the
+# author's own Mac (two containers, one btrfs pool). The old id is nowhere but
+# on the command line, and the restore left it in every entry.
+M="$T/mapperroot"; CA=b6aa6395-a3c1-4a87-8049-4f755c6c16e4; CB=0019e797-e451-4b0c-a8d7-bdd97ad39da3
+mk "$M/etc/fstab" "/dev/mapper/fedora_crypt / btrfs subvol=root 0 1\nUUID=$OB /boot ext4 defaults 0 0\n"
+mk "$M/etc/crypttab" "fedora_crypt UUID=$CA none luks\ndata_crypt UUID=$CB none luks,nofail\n"
+MC="ro rootflags=subvol=root rd.luks.uuid=$CA rd.luks.name=$CA=fedora_crypt rd.luks.uuid=$CB rd.luks.name=$CB=data_crypt"
+mk "$M/etc/kernel/cmdline" "root=UUID=$OR $MC\n"
+mk "$M/boot/loader/entries/a.conf" "title a\n#options root=UUID=$OP\noptions root=UUID=${OR^^} $MC\n"
+mk "$M/etc/default/grub" "GRUB_CMDLINE_LINUX=\"root=/dev/disk/by-uuid/$OR rhgb\"\n"
+expect "the root filesystem id comes from the command lines (any form, any case, comments skipped)" "$OR" "$(cl_root_fs_id "$M")"
+expect "declared as this machine's root, nothing is undeclared" "" "$(CL_EXTRA_EXPECTED="$(cl_root_fs_id "$M")" cl_carrier_mismatches "$M")"
+# the restore's own stage, run on the tree
+eval "$(awk '/^rx_rewrite_cmdlines\(\) \{/,/^}$/' "$HERE/../lib-restore.sh")"
+# shellcheck disable=SC2034  # read by the eval-loaded stage
+mout=$( log() { echo "$*"; }; warn() { echo "WARN $*"; }; findmnt() { :; }
+    TARGET="$M" FSTAB="$M/etc/fstab" CRYPTTAB="$M/etc/crypttab" HAS_LUKS=false ROOT_UUID="$NR" HOME_UUID="" BOOT_UUID="$OB" EFI_UUID="" SWAP_UUID=""
+    OLD_ROOT_UUID="" OLD_HOME_UUID="" OLD_BOOT_UUID="" OLD_EFI_UUID="" OLD_SWAP_UUID=""; rx_rewrite_cmdlines; rm -f "$ID_MAP" )
+expect "the restore stage points every carrier at the new root filesystem" "$NR" "$(cl_root_fs_id "$M")"
+grep -rhvE '^#' "$M/etc/kernel" "$M/boot/loader" "$M/etc/default" | grep -qi "$OR" && bad "the old root id is still in a carrier: $mout" || ok "the old root id is in no carrier any more"
+grep -q "rd.luks.name=$CA=fedora_crypt" "$M/etc/kernel/cmdline" && ok "the containers' ids are left to their own mapping" || bad "container ids changed: $(cat "$M/etc/kernel/cmdline")"
+mk "$M/boot/loader/entries/b.conf" "title b\noptions root=UUID=$OS $MC\n"
+expect "two different root ids: not guessed between" "" "$(cl_root_fs_id "$M")"
+
 grep -qE '\(\([A-Z_]+\+\+\)\)' "$HERE/../lib-restore.sh" "$HERE/../borg-restore.sh" "$HERE/../backintime-restore.sh" && bad "a restore script uses ((X++)) under set -e (exits when X is 0)" || ok "no ((X++)) under set -e in the restore scripts"
 
 echo

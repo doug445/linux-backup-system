@@ -448,6 +448,26 @@ cl_root_luks_id() {
 }
 
 # ---------------------------------------------------------------------------
+# cl_root_fs_id ROOT — the root FILESYSTEM id the command lines boot
+# (root=UUID=<id>, root=/dev/disk/by-uuid/<id>), lowercase, or nothing. Where
+# fstab mounts / by a mapper path (/dev/mapper/fedora_crypt, a volume group)
+# the command line is the only place that id is written down: fstab gives no old
+# id to map, and a restore left root=UUID=<old> in every boot entry. Only when
+# all carriers name the same one; two different ids are not guessed between.
+# ---------------------------------------------------------------------------
+cl_root_fs_id() {
+    local root="${1%/}" _k f ids
+    ids=$(while IFS=$'\t' read -r _k f; do
+              [ "$_k" = grubstub ] && continue
+              grep -vE '^[[:space:]]*#' "$f" 2>/dev/null \
+              | grep -oiE "(^|[[:space:]\"'])root=(UUID=|/dev/disk/by-uuid/)${CL_ID}" \
+              | sed -E 's~^.*(=|/)~~' | tr '[:upper:]' '[:lower:]'
+          done < <(cl_find_carriers "$root") | sort -u)
+    [ "$(printf '%s' "$ids" | grep -c .)" = 1 ] && printf '%s\n' "$ids"
+    return 0
+}
+
+# ---------------------------------------------------------------------------
 # Hibernation into a SWAPFILE: resume=UUID=<the filesystem holding the file>
 # plus resume_offset=<physical block of the file>. Neither survives a restore:
 # the filesystem UUID is new, the file is re-created (active swapfiles are

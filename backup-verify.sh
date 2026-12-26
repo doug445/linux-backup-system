@@ -475,7 +475,17 @@ if [[ -d "$BORG_REPO" ]]; then
                 if (( nc == 0 )); then
                     note "archive holds no recognisable kernel command-line carrier (UKI-only, or a form this suite does not know)"
                 else
-                    mm=$(cl_carrier_mismatches "$xdir")
+                    # / mounted by a mapper path: fstab does not declare the root
+                    # filesystem's id, and root=UUID=<id> is right as long as it is
+                    # the id of this machine's root. The restore maps it to the new
+                    # one (cl_root_fs_id); an entry that names any other id, or
+                    # entries that disagree, are still a FAIL.
+                    rootfs=""
+                    if [[ "$(cl_fstab_ref "$xdir/etc/fstab" / | cut -f1)" == PATH ]]; then
+                        rootfs=$(findmnt -no UUID / 2>/dev/null | tr '[:upper:]' '[:lower:]')
+                        [[ -n "$rootfs" && "$(cl_root_fs_id "$xdir")" == "$rootfs" ]] || rootfs=""
+                    fi
+                    mm=$(CL_EXTRA_EXPECTED="$rootfs" cl_carrier_mismatches "$xdir")
                     if [[ -z "$mm" ]]; then
                         ok "$nc command-line carrier(s) agree with the archived fstab/crypttab"
                     else

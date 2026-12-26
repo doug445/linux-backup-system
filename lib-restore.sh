@@ -692,6 +692,18 @@ elif [ -n "$OLD_ROOT_LUKS" ]; then
     warn "the restored system unlocks its root from LUKS container $OLD_ROOT_LUKS, but $TARGET is not on a LUKS container — its boot will ask for a container that is not there; restore onto an encrypted root, or remove rd.luks/cryptdevice from the command line"
 fi
 
+# The root FILESYSTEM, where fstab mounts / by a mapper path: fstab holds no old
+# id, so the mapping above has none, and root=UUID=<old> stayed in every boot
+# entry — the restored system stopped in the initramfs. The command line has it.
+IFS=$'\t' read -r _rk _rv < <(cl_fstab_ref "$FSTAB" /) || true
+if [ "${_rk:-}" = PATH ] && [ -n "$ROOT_UUID" ]; then
+    _ofs=$(cl_root_fs_id "$TARGET")
+    if [ -n "$_ofs" ] && [ "$_ofs" != "$(tr '[:upper:]' '[:lower:]' <<<"$ROOT_UUID")" ] && ! grep -qi "^$_ofs " "$ID_MAP"; then
+        echo "$_ofs $ROOT_UUID" >> "$ID_MAP"
+        log "root=UUID= (fstab mounts / as $_rv): $_ofs → $ROOT_UUID"
+    fi
+fi
+
 # Hibernation into a swapfile on the root filesystem: resume=UUID= names that
 # filesystem. fstab names the root by mapper path here, so the root filesystem
 # mapping above never saw the old id; the resume id is it.
