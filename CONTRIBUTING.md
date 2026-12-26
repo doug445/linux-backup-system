@@ -271,6 +271,7 @@ ruff check --isolated $(git ls-files '*.py')     # ruff 0.16.4, the version CI p
 bash tests/lib-fixture-test.sh                   # expect 0 failed
 bash tests/cmdline-fixture-test.sh               # expect 0 failed
 bash tests/cli-test.sh                           # expect 0 failed
+bash tests/man-test.sh                           # expect 0 failed; needs groff and man-db
 sudo bash tests/deploy-dryrun-test.sh            # expect 0 failed; changes nothing
 ```
 
@@ -300,6 +301,9 @@ backup drive: `--help` prints exactly the usage block, unknown flags are
 refused, `restore-rebuild-boot.sh --dry-run` executes nothing, and
 `backup-diag.sh` produces every section with UUIDs redacted (and whole under
 `--no-redact`).
+
+`tests/man-test.sh` checks the man pages in `man/`: every command has one, with
+every option and every setting, so a new option needs a line there too.
 
 `tests/cmdline-fixture-test.sh` exercises `lib-cmdline.sh` against a synthetic
 restored system: every kernel command-line carrier kind, the restore-time id

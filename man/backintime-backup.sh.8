@@ -1,0 +1,59 @@
+.\" linux-backup-system - https://github.com/doug445/linux-backup-system
+.\" Copyright (c) 2026 William MacKinnon <spilled-bowline0j@icloud.com>
+.\" SPDX-License-Identifier: MIT
+.TH BACKINTIME\-BACKUP.SH 8 2026-12-25 "linux-backup-system" "linux-backup-system Manual"
+.SH NAME
+backintime\-backup.sh \- back up the system as a Back In Time snapshot
+.SH SYNOPSIS
+\fBsudo backintime\-backup.sh\fR [\fB\-\-dry\-run\fR]
+.SH DESCRIPTION
+\fBbackintime\-backup.sh\fR copies the running system to the backup drive with
+\fBrsync\fR(1). Each snapshot is a directory with all files. Files that did not change
+are shared with the snapshot before, and take no more space.
+.PP
+The snapshots have the format of Back In Time, so you can look through them with that
+program. It is not needed to make them.
+.PP
+Then it removes old snapshots, as set in \fBbackup\-system.conf\fR(5).
+.PP
+It does nothing if the drive is not mounted, is the wrong one, or is too small.
+.SH OPTIONS
+.TP
+\fB\-\-dry\-run\fR, \fB\-n\fR
+Show what would be done, and change nothing.
+.TP
+\fB\-\-help\fR, \fB\-h\fR
+Print a help text.
+.SH EXIT STATUS
+.TP
+0
+The snapshot was made. Also if another backup was still running and this one gave up
+waiting.
+.TP
+1
+The drive is missing, is the wrong one, or is too small.
+.TP
+2
+\fBrsync\fR(1) failed and there is no new snapshot, or a wrong option.
+.TP
+3
+The snapshot was made, but some files could not be read. Also if
+\fIbackup\-common.sh\fR is missing.
+.TP
+4
+A package is missing and could not be installed.
+.SH FILES
+.TP
+\fI/var/log/backintime\-backup.log\fR
+the log
+.TP
+\fIbackintime/backintime/<host>/root/1/\fR on the drive
+the snapshots
+.SH NOTES
+A nightly run is started by \fBbackintime\-backup.timer\fR, if \fBSCHEDULE_MODE\fR is
+\fBscheduled\fR.
+.SH REPORTING BUGS
+https://github.com/doug445/linux-backup-system/issues
+.SH SEE ALSO
+\fBlinux\-backup\-system\fR(7), \fBbackup\-system.conf\fR(5),
+\fBbackintime\-restore.sh\fR(8), \fBrsync\fR(1), \fBbackintime\fR(1)

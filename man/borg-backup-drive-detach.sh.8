@@ -1,0 +1,25 @@
+.\" linux-backup-system - https://github.com/doug445/linux-backup-system
+.\" Copyright (c) 2026 William MacKinnon <spilled-bowline0j@icloud.com>
+.\" SPDX-License-Identifier: MIT
+.TH BORG\-BACKUP\-DRIVE\-DETACH.SH 8 2026-12-25 "linux-backup-system" "linux-backup-system Manual"
+.SH NAME
+borg\-backup\-drive\-detach.sh \- clean up after the backup drive was pulled out
+.SH SYNOPSIS
+\fBsudo borg\-backup\-drive\-detach.sh\fR
+.SH DESCRIPTION
+If the backup drive is pulled out while it is mounted, a dead mount stays behind, and an
+encrypted drive cannot be unlocked again. A udev rule then starts
+\fBborg\-backup\-drive\-detach.sh\fR, through \fBborg\-backup\-drive\-detach.service\fR, which
+removes the mount and closes the LUKS volume.
+.PP
+It does nothing while the drive is still there. It takes no options. The drive comes from
+\fBbackup\-system.conf\fR(5).
+.PP
+This is for accidents. Unmount the drive before you pull it out.
+.SH EXIT STATUS
+Always 0.
+.SH REPORTING BUGS
+https://github.com/doug445/linux-backup-system/issues
+.SH SEE ALSO
+\fBborg\-backup\-drive\-attach.sh\fR(8), \fBbackup\-system.conf\fR(5),
+\fBlinux\-backup\-system\fR(7)

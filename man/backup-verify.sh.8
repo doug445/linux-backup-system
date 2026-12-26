@@ -1,0 +1,60 @@
+.\" linux-backup-system - https://github.com/doug445/linux-backup-system
+.\" Copyright (c) 2026 William MacKinnon <spilled-bowline0j@icloud.com>
+.\" SPDX-License-Identifier: MIT
+.TH BACKUP\-VERIFY.SH 8 2026-12-25 "linux-backup-system" "linux-backup-system Manual"
+.SH NAME
+backup\-verify.sh \- check whether the system could be rebuilt from its backups
+.SH SYNOPSIS
+\fBsudo backup\-verify.sh\fR [\fB\-\-fix\fR]
+.SH DESCRIPTION
+\fBbackup\-verify.sh\fR does not ask whether the backups ran, but whether a restore from
+them would work. It checks:
+.IP \(bu 2
+that the backup drive can be unlocked without the disk it saves;
+.IP \(bu 2
+that the LUKS headers are saved, on another disk too, and are up to date;
+.IP \(bu 2
+that the newest Borg archive is recent and has everything a system needs to boot;
+.IP \(bu 2
+that the snapshots are complete;
+.IP \(bu 2
+that the drive is large enough;
+.IP \(bu 2
+that nothing is left over on this system that would cause trouble after a restore.
+.PP
+Each result is a line. At the end it says \fBRestore\-ready\fR, \fBReady, with
+warnings\fR, or \fBRESTORE WOULD FAIL\fR.
+.PP
+It changes nothing unless you give \fB\-\-fix\fR. \fBbackup\-verify.timer\fR runs it every
+day at 4:00.
+.SH OPTIONS
+.TP
+\fB\-\-fix\fR
+Repair the leftovers of the last check: images of kernels that are gone, a GRUB stub
+that points nowhere, a missing GRUB font, and wrong SELinux labels.
+.TP
+\fB\-\-help\fR, \fB\-h\fR
+Print one line of help.
+.SH EXIT STATUS
+.TP
+0
+A restore would work.
+.TP
+1
+A restore would work, but there are warnings.
+.TP
+2
+A restore would fail, or a wrong option.
+.SH EXAMPLES
+See the result of the last daily check:
+.PP
+.RS 4
+.EX
+journalctl \-u backup\-verify.service \-e
+.EE
+.RE
+.SH REPORTING BUGS
+https://github.com/doug445/linux-backup-system/issues
+.SH SEE ALSO
+\fBlinux\-backup\-system\fR(7), \fBborg\-backup.sh\fR(8), \fBluks\-header\-backup.sh\fR(8),
+\fBrestore.sh\fR(8), \fBbackup\-diag.sh\fR(8)

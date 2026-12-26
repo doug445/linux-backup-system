@@ -1,0 +1,37 @@
+.\" linux-backup-system - https://github.com/doug445/linux-backup-system
+.\" Copyright (c) 2026 William MacKinnon <spilled-bowline0j@icloud.com>
+.\" SPDX-License-Identifier: MIT
+.TH BORG\-BACKUP\-DRIVE\-ATTACH.SH 8 2026-12-25 "linux-backup-system" "linux-backup-system Manual"
+.SH NAME
+borg\-backup\-drive\-attach.sh \- unlock and mount the backup drive when it is plugged in
+.SH SYNOPSIS
+\fBsudo borg\-backup\-drive\-attach.sh\fR
+.SH DESCRIPTION
+A udev rule starts \fBborg\-backup\-drive\-attach.sh\fR, through
+\fBborg\-backup\-drive\-attach.service\fR, when the backup drive appears. It unlocks the
+drive with its key file, if it is encrypted, and mounts it. If the drive was pulled out
+before without being unmounted, it first removes what was left of that.
+.PP
+\fBIt never starts a backup.\fR
+.PP
+It takes no options. The drive, the key file and the mount point come from
+\fBbackup\-system.conf\fR(5): \fBBACKUP_FS_UUID\fR, \fBBACKUP_LUKS_UUID\fR,
+\fBBACKUP_KEYFILE\fR, \fBBACKUP_MOUNT\fR and \fBBACKUP_MOUNT_OPTS\fR. Without a key file an
+encrypted drive stays locked until you unlock it yourself.
+.SH EXIT STATUS
+.TP
+0
+The drive is mounted, or there was nothing to do: no drive is set, it is not there, or it
+has no key file.
+.TP
+1
+The key file is missing, or the drive could not be unlocked or mounted.
+.SH FILES
+.TP
+\fI/etc/udev/rules.d/99\-borg\-backup.rules\fR
+the udev rule
+.SH REPORTING BUGS
+https://github.com/doug445/linux-backup-system/issues
+.SH SEE ALSO
+\fBborg\-backup\-drive\-detach.sh\fR(8), \fBbackup\-system.conf\fR(5),
+\fBlinux\-backup\-system\fR(7)

@@ -1,0 +1,101 @@
+.\" linux-backup-system - https://github.com/doug445/linux-backup-system
+.\" Copyright (c) 2026 William MacKinnon <spilled-bowline0j@icloud.com>
+.\" SPDX-License-Identifier: MIT
+.TH BACKUP\-SYSTEM.CONF 5 2026-12-25 "linux-backup-system" "linux-backup-system Manual"
+.SH NAME
+backup\-system.conf \- settings of linux\-backup\-system
+.SH SYNOPSIS
+\fI/etc/backup\-system.conf\fR
+.SH DESCRIPTION
+\fBdeploy.sh\fR writes this file, and you can edit it. It is read by \fBbash\fR(1), so
+each line is \fINAME\fR="\fIvalue\fR". A setting that is missing has its default. A
+variable in the environment comes before the file:
+.PP
+.RS 4
+.EX
+sudo env KEEP=5 timeshift\-backup.sh \-\-prune\-only
+.EE
+.RE
+.PP
+Partitions and boot loaders are not set here. They are found at every run.
+.SH THE BACKUP DRIVE
+.TP
+\fBBACKUP_MOUNT\fR
+Where the drive is mounted. Default: \fI/mnt/backup\fR.
+.TP
+\fBBORG_REPO\fR
+The Borg repository. Default: \fIborg\-backup\fR on the drive.
+.TP
+\fBBACKUP_FS_UUID\fR
+The UUID of the filesystem on the drive. If another drive is mounted there, no backup
+runs. Empty: do not check.
+.TP
+\fBBACKUP_LUKS_UUID\fR
+The UUID of the LUKS partition, if the drive is encrypted.
+.TP
+\fBBACKUP_KEYFILE\fR
+The key file that opens it when it is plugged in. Without one you unlock the drive
+yourself.
+.TP
+\fBBACKUP_MOUNT_OPTS\fR
+Options for \fBmount\fR(8), such as \fBcompress=zstd:1\fR.
+.TP
+\fBSCHEDULE_MODE\fR
+\fBscheduled\fR: back up every night. \fBadhoc\fR, the default: only when you start it.
+\fBdeploy.sh\fR acts on this: run it again after a change.
+.SH WHAT IS SAVED
+All local filesystems of the system are found by themselves. Left out are the backup
+drive, removable drives and network shares.
+.TP
+\fBBACKUP_EXTRA_SOURCES\fR
+More mount points to save, with spaces between them.
+.TP
+\fBBACKUP_EXTRA_EXCLUDES\fR
+Patterns to leave out, from \fI/\fR on: \fB"/home/*/VMs/* /srv/scratch/*"\fR.
+.TP
+\fBBACKUP_EXTRA_INCLUDES\fR
+Paths to keep although a pattern leaves them out: \fB"/home/*/.config"\fR.
+.TP
+\fBBACKUP_HOST_ID\fR
+The name that the backups of this computer have. \fBdeploy.sh\fR sets it to the hostname.
+Do not change it later, or the backups start from the beginning.
+.SH HOW MUCH IS KEPT
+These count for every kind of backup. Age never matters.
+.TP
+\fBKEEP\fR
+How many to keep. Default: 10.
+.TP
+\fBMIN_KEEP\fR
+How many to keep even if the drive is full. Default: 3.
+.TP
+\fBMIN_FREE_PCT\fR
+Keep this much of the drive free, in percent. Default: 10.
+.TP
+\fBMIN_FREE_GIB\fR
+Keep this many GiB free. Default: 0, which means no limit.
+.SH THE SIZE OF THE DRIVE
+.TP
+\fBCAPACITY_HEADROOM_PCT\fR
+The drive must have room for one full copy and this much more, in percent. Default: 20.
+.TP
+\fBCAPACITY_RECOMMEND_X\fR
+Warn if the drive is not this many times the size of the filesystems it saves.
+Default: 2.
+.TP
+\fBCAPACITY_CHECK\fR
+What to do if the drive is too small: \fBrefuse\fR, the default, \fBwarn\fR, or
+\fBoff\fR.
+.SH OTHER
+.TP
+\fBBX_LOCK_WAIT\fR
+How many seconds a backup waits for another one to end. Default: 7200. With 0 it does
+not wait and is left out.
+.SH ENVIRONMENT
+.TP
+\fBBX_CONFIG\fR
+Read this file instead of \fI/etc/backup\-system.conf\fR.
+.SH REPORTING BUGS
+https://github.com/doug445/linux-backup-system/issues
+.SH SEE ALSO
+\fBlinux\-backup\-system\fR(7), \fBborg\-backup.sh\fR(8), \fBbackintime\-backup.sh\fR(8),
+\fBtimeshift\-backup.sh\fR(8)

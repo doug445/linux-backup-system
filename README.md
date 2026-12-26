@@ -186,6 +186,7 @@ would boot, unlock or mount the wrong disk. All of it: [docs/RESTORE.md](docs/RE
 | [`docs/ABOUT.md`](docs/ABOUT.md) | The long-form description: the problem, who it is for, what it deliberately does not do |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Scope, the setup-report table, adding a Linux setup and getting onto the license |
 | [`SECURITY.md`](SECURITY.md) | Supported versions, reporting, what never to send |
+| [`man/`](man) | A man page for every command and for the config file, installed by `deploy.sh`: start with `man linux-backup-system` |
 | [`backup-system.conf.example`](backup-system.conf.example) | Every per-host knob, with its default |
 | [`.github/rulesets/`](.github/rulesets/README.md) | Branch and tag protection as JSON, applied to this repository |
 

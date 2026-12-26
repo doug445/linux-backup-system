@@ -1495,6 +1495,7 @@ if (( DRY )); then
     log "  scripts -> /usr/local/sbin: borg-backup.sh backintime-backup.sh backup-verify.sh"
     log "             luks-header-backup.sh timeshift-backup.sh backup-diag.sh backup-common.sh lib-cmdline.sh lib-restore.sh"
     log "             borg-backup-drive-attach.sh borg-backup-drive-detach.sh + restore scripts"
+    log "  man     -> /usr/local/share/man: a page for every command (man linux-backup-system)"
     log "  config  -> /etc/backup-system.conf (mount=$BACKUP_MOUNT, schedule=$SCHEDULE_MODE)$([ -f /etc/backup-system.conf ] && echo ' [exists, kept]')"
     [ "$HAS_BTRFS" = false ] && log "  timeshift -> /etc/timeshift/timeshift.json: built-in schedule OFF (fleet retention is never time-based), rsync mode, pinned to $BACKUP_MOUNT; cron.d/timeshift-* removed"
     log "  units   -> borg/BIT/backup-verify/luks-header$([ "$HAS_BTRFS" = false ] && echo '/timeshift') + drive-attach/detach + udev rule"
@@ -1558,6 +1559,12 @@ if [ -f /usr/local/sbin/snapper-replicate.sh ] && [ -f "$SCRIPT_DIR/patch-snappe
     python3 "$SCRIPT_DIR/patch-snapper-replicate.py" || warn "snapper-replicate patch needs manual attention"
 fi
 log "Scripts deployed."
+# The man pages. Nothing depends on them, so a failure is only reported.
+if [ -f "$SCRIPT_DIR/man/install.sh" ] && _man=$(bash "$SCRIPT_DIR/man/install.sh" 2>&1); then
+    log "  $_man — start with: man linux-backup-system"
+else
+    warn "  the man pages were not installed${_man:+: $_man}"
+fi
 
 # Step 3: Deploy backup tray
 log "Deploying backup tray indicator..."
@@ -1862,6 +1869,7 @@ echo "Shell commands:"
 echo "  timeback [list|info|log]     — Borg operations"
 echo "  bitback [list|log]           — Back in Time operations"
 echo "  sudo backup-diag.sh -o backup-diag.md — troubleshooting report for a bug/setup report"
+echo "  man linux-backup-system      — the manual"
 if [ "$HAS_SNAPPER" = true ]; then
     echo "  snapback [list|create|replicate|rollback N|diff N] — Snapper operations"
 fi

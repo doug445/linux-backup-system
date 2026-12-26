@@ -1,0 +1,77 @@
+.\" linux-backup-system - https://github.com/doug445/linux-backup-system
+.\" Copyright (c) 2026 William MacKinnon <spilled-bowline0j@icloud.com>
+.\" SPDX-License-Identifier: MIT
+.TH BACKINTIME\-RESTORE.SH 8 2026-12-25 "linux-backup-system" "linux-backup-system Manual"
+.SH NAME
+backintime\-restore.sh \- restore a system from a Back In Time snapshot, and make it boot
+.SH SYNOPSIS
+\fBsudo ./backintime\-restore.sh\fR [\fB\-\-dry\-run\fR] [\fB\-\-files\-only\fR] \fITARGET\fR \fIBASE\fR [\fISNAPSHOT\fR]
+.SH DESCRIPTION
+\fBbackintime\-restore.sh\fR copies a snapshot back into \fITARGET\fR. Run it from a live
+USB. The partitions must be made, formatted and mounted first: the root on
+\fITARGET\fR, and \fI/boot\fR and the EFI partition below it. The backup drive must be
+mounted too. Run it with no arguments to see all the steps.
+.PP
+After the files are back, it writes the UUIDs of the new disk into \fIfstab\fR,
+\fIcrypttab\fR and the kernel command line, rebuilds the initramfs and the boot loader
+with \fBrestore\-rebuild\-boot.sh\fR(8), and checks the result. Do not restart the
+computer before every check has passed.
+.PP
+It can also run from an installed system, to restore onto a second disk. The boot order
+of the computer is then left alone.
+.PP
+\fBrestore.sh\fR(8) runs this script and asks for what it needs.
+.SH ARGUMENTS
+.TP
+\fITARGET\fR
+Where the new root is mounted, such as \fI/mnt/target\fR.
+.TP
+\fIBASE\fR
+The directory with the snapshots, such as \fI/mnt/backup/backintime\fR.
+.TP
+\fISNAPSHOT\fR
+The snapshot to restore, such as \fB20260404\-030000\fR. Default: the newest one.
+.SH OPTIONS
+.TP
+\fB\-\-dry\-run\fR, \fB\-n\fR
+Show what would be done, and change nothing.
+.TP
+\fB\-\-files\-only\fR
+Put the files back, and stop there.
+.SH ENVIRONMENT
+.TP
+\fBRESTORE_HOST\fR
+Which computer to restore, if there are snapshots of more than one. Without it you are
+asked.
+.TP
+\fBRESTORE_NO_NVRAM\fR=\fB1\fR
+Do not change the boot order of this computer. This is set by itself if the script does
+not run from a live USB.
+.SH EXIT STATUS
+.TP
+0
+Everything was restored, and every check passed.
+.TP
+1
+An error. The restore was not finished. It can also be another number, from the command
+that failed.
+.TP
+2
+The files are back, but a check failed. The disk is not ready to boot.
+.SH FILES
+.TP
+\fI/tmp/backintime\-restore\-<time>.log\fR
+the log
+.TP
+\fI/var/log/backintime\-restore\-latest.log\fR
+the log, in the restored system
+.SH NOTES
+If the home directory was encrypted with eCryptfs, it is after the restore too. Log in
+with the same password as before.
+.SH REPORTING BUGS
+https://github.com/doug445/linux-backup-system/issues
+.SH SEE ALSO
+\fBrestore.sh\fR(8), \fBbackintime\-backup.sh\fR(8), \fBrestore\-rebuild\-boot.sh\fR(8),
+\fBlinux\-backup\-system\fR(7), \fBrsync\fR(1)
+.PP
+\fIdocs/RESTORE.md\fR in the repository

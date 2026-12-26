@@ -1,0 +1,61 @@
+.\" linux-backup-system - https://github.com/doug445/linux-backup-system
+.\" Copyright (c) 2026 William MacKinnon <spilled-bowline0j@icloud.com>
+.\" SPDX-License-Identifier: MIT
+.TH TIMESHIFT\-BACKUP.SH 8 2026-12-25 "linux-backup-system" "linux-backup-system Manual"
+.SH NAME
+timeshift\-backup.sh \- make a Timeshift snapshot on the backup drive
+.SH SYNOPSIS
+\fBsudo timeshift\-backup.sh\fR [\fB\-\-prune\-only\fR] [\fB\-\-dry\-run\fR]
+.SH DESCRIPTION
+\fBtimeshift\-backup.sh\fR makes a snapshot of the system with \fBtimeshift\fR(1), and then
+removes old ones, as set in \fBbackup\-system.conf\fR(5).
+.PP
+It is for a root that is not btrfs. With btrfs it does nothing, because
+\fBborg\-backup.sh\fR(8) saves the snapshots there.
+.SH OPTIONS
+.TP
+\fB\-\-prune\-only\fR
+Only remove old snapshots.
+.TP
+\fB\-\-dry\-run\fR, \fB\-n\fR
+Show what would be done, and change nothing.
+.TP
+\fB\-\-help\fR, \fB\-h\fR
+Print a help text.
+.SH ENVIRONMENT
+The settings of \fBbackup\-system.conf\fR(5), and:
+.TP
+\fBTIMESHIFT_BACKUP_LOG\fR
+The log. Default: \fI/var/log/timeshift\-backup.log\fR.
+.SH EXIT STATUS
+.TP
+0
+Done. Also if the root is btrfs, or if another backup was still running and this one
+gave up waiting.
+.TP
+1
+The drive is missing, is the wrong one, or is too small.
+.TP
+2
+\fBtimeshift\fR(1) failed, or a wrong option.
+.TP
+3
+\fIbackup\-common.sh\fR is missing.
+.TP
+4
+A package is missing and could not be installed.
+.SH EXAMPLES
+Remove all but the newest 5 snapshots now:
+.PP
+.RS 4
+.EX
+sudo env KEEP=5 timeshift\-backup.sh \-\-prune\-only
+.EE
+.RE
+.SH NOTES
+A nightly run is started by \fBtimeshift\-backup.timer\fR, if \fBSCHEDULE_MODE\fR is
+\fBscheduled\fR. \fBdeploy.sh\fR turns off the schedule of Timeshift itself.
+.SH REPORTING BUGS
+https://github.com/doug445/linux-backup-system/issues
+.SH SEE ALSO
+\fBlinux\-backup\-system\fR(7), \fBbackup\-system.conf\fR(5), \fBtimeshift\fR(1)

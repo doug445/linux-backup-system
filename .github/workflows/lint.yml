@@ -86,5 +86,10 @@ jobs:
         run: bash tests/cmdline-fixture-test.sh
       - name: command-line + troubleshooting-report test
         run: bash tests/cli-test.sh
+      - name: man page test
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q groff man-db
+          bash tests/man-test.sh
       - name: deploy.sh --dry-run as root
         run: sudo bash tests/deploy-dryrun-test.sh

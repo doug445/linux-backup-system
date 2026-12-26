@@ -1,0 +1,52 @@
+.\" linux-backup-system - https://github.com/doug445/linux-backup-system
+.\" Copyright (c) 2026 William MacKinnon <spilled-bowline0j@icloud.com>
+.\" SPDX-License-Identifier: MIT
+.TH LUKS\-HEADER\-BACKUP.SH 8 2026-12-25 "linux-backup-system" "linux-backup-system Manual"
+.SH NAME
+luks\-header\-backup.sh \- save the headers of all LUKS volumes
+.SH SYNOPSIS
+\fBsudo luks\-header\-backup.sh\fR
+.SH DESCRIPTION
+If the header of a LUKS volume is damaged, the passphrase does not open it any more.
+\fBluks\-header\-backup.sh\fR saves the header of every LUKS volume that is attached, both
+on the root filesystem and on the backup drive. If the drive is not mounted, it says so
+and uses the first place only.
+.PP
+The name of each file says which keyslots were in use. If they have changed since, the
+log says that the old file is out of date. \fBDo not restore such a header\fR: it brings
+the old passphrases back, and the new ones stop working.
+.PP
+It takes no options. \fBluks\-header\-backup.timer\fR runs it every week.
+.SH ENVIRONMENT
+.TP
+\fBKEEP\fR
+How many headers to keep of each volume. Default: 6. The \fBKEEP\fR in
+\fBbackup\-system.conf\fR(5) does not count here.
+.TP
+\fBBACKUP_MOUNT\fR
+Where the backup drive is mounted. Default: as in \fBbackup\-system.conf\fR(5).
+.SH EXIT STATUS
+.TP
+0
+Every header was saved.
+.TP
+1
+At least one could not be saved.
+.SH FILES
+.TP
+\fI/root/luks\-headers/\fR
+the headers, with \fISHA256SUMS\fR
+.TP
+\fIluks\-headers/\fR on the backup drive
+the same
+.TP
+\fI/var/log/luks\-header\-backup.log\fR
+the log
+.SH SECURITY
+Whoever has a header and an old passphrase can open the volume, even if you changed
+the passphrase since. Delete old headers after such a change.
+.SH REPORTING BUGS
+https://github.com/doug445/linux-backup-system/issues
+.SH SEE ALSO
+\fBlinux\-backup\-system\fR(7), \fBbackup\-verify.sh\fR(8),
+\fBcryptsetup\-luksHeaderBackup\fR(8), \fBcryptsetup\-luksHeaderRestore\fR(8)

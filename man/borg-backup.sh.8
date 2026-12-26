@@ -1,0 +1,71 @@
+.\" linux-backup-system - https://github.com/doug445/linux-backup-system
+.\" Copyright (c) 2026 William MacKinnon <spilled-bowline0j@icloud.com>
+.\" SPDX-License-Identifier: MIT
+.TH BORG\-BACKUP.SH 8 2026-12-25 "linux-backup-system" "linux-backup-system Manual"
+.SH NAME
+borg\-backup.sh \- back up the system to a Borg repository
+.SH SYNOPSIS
+\fBsudo borg\-backup.sh\fR [\fB\-\-dry\-run\fR]
+.SH DESCRIPTION
+\fBborg\-backup.sh\fR saves the running system as a new archive in the Borg repository on
+the backup drive. Data that is there already is not stored again. If the root is
+btrfs, it first makes a snapshot of each subvolume it saves, and sends it to the drive.
+For that the drive must be btrfs too.
+.PP
+Then it removes old archives and snapshots, as set in \fBbackup\-system.conf\fR(5), and
+checks the new archive.
+.PP
+It does nothing if the drive is not mounted, is the wrong one, or is too small.
+.SH OPTIONS
+.TP
+\fB\-\-dry\-run\fR, \fB\-n\fR
+Show what would be done, and change nothing.
+.TP
+\fB\-\-help\fR, \fB\-h\fR
+Print a help text.
+.SH ENVIRONMENT
+The settings of \fBbackup\-system.conf\fR(5), and:
+.TP
+\fBBX_NO_REPLICAS\fR=\fB1\fR
+Leave the btrfs snapshots out.
+.SH EXIT STATUS
+.TP
+0
+The backup was made. Also if another backup was still running and this one gave up
+waiting.
+.TP
+1
+The drive is missing, is the wrong one, or is too small.
+.TP
+2
+Borg failed, or a wrong option.
+.TP
+3
+The archive was made, but not all btrfs snapshots. Also if \fIbackup\-common.sh\fR is
+missing.
+.TP
+4
+A package is missing and could not be installed.
+.TP
+5
+Borg found errors in the repository.
+.SH FILES
+.TP
+\fI/var/log/borg\-backup.log\fR
+the log
+.TP
+\fIborg\-backup/\fR on the drive
+the repository
+.TP
+\fIsnapshots/\fR on the drive
+the btrfs snapshots
+.SH NOTES
+The repository itself is not encrypted. Use an encrypted drive.
+.PP
+A nightly run is started by \fBborg\-backup.timer\fR, if \fBSCHEDULE_MODE\fR is
+\fBscheduled\fR.
+.SH REPORTING BUGS
+https://github.com/doug445/linux-backup-system/issues
+.SH SEE ALSO
+\fBlinux\-backup\-system\fR(7), \fBbackup\-system.conf\fR(5), \fBborg\-restore.sh\fR(8),
+\fBbackup\-verify.sh\fR(8), \fBborg\fR(1), \fBbtrfs\-send\fR(8)

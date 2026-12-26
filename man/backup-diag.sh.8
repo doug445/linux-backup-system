@@ -1,0 +1,46 @@
+.\" linux-backup-system - https://github.com/doug445/linux-backup-system
+.\" Copyright (c) 2026 William MacKinnon <spilled-bowline0j@icloud.com>
+.\" SPDX-License-Identifier: MIT
+.TH BACKUP\-DIAG.SH 8 2026-12-25 "linux-backup-system" "linux-backup-system Manual"
+.SH NAME
+backup\-diag.sh \- write a report about this system for a bug
+.SH SYNOPSIS
+\fBsudo backup\-diag.sh\fR [\fB\-\-full\fR] [\fB\-\-no\-redact\fR] [\fB\-o\fR \fIFILE\fR]
+.SH DESCRIPTION
+\fBbackup\-diag.sh\fR collects what is needed to find a fault, or to support a
+distribution or boot layout that does not work yet. The report is Markdown, ready for
+a GitHub issue.
+.PP
+It only reads. It makes no backup, mounts nothing, and never includes keys or LUKS
+headers. Read the report yourself before you post it.
+.PP
+It also runs without root. The parts that need root are then marked \fBSKIP\fR.
+.SH OPTIONS
+.TP
+\fB\-o\fR, \fB\-\-output\fR \fIFILE\fR
+Write the report to \fIFILE\fR, not to the screen.
+.TP
+\fB\-\-full\fR
+Include more of the logs.
+.TP
+\fB\-\-no\-redact\fR
+Show UUIDs in full. By default only their first 8 characters are shown.
+.TP
+\fB\-\-help\fR, \fB\-h\fR
+Print a help text.
+.SH EXIT STATUS
+.TP
+0
+The report was written, whatever it found.
+.TP
+1
+It could not be written, or \fB\-o\fR has no file.
+.TP
+2
+Wrong options.
+.SH REPORTING BUGS
+https://github.com/doug445/linux-backup-system/issues
+.SH SEE ALSO
+\fBlinux\-backup\-system\fR(7), \fBbackup\-verify.sh\fR(8)
+.PP
+\fIdocs/TROUBLESHOOTING.md\fR in the repository

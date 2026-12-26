@@ -1,0 +1,36 @@
+.\" linux-backup-system - https://github.com/doug445/linux-backup-system
+.\" Copyright (c) 2026 William MacKinnon <spilled-bowline0j@icloud.com>
+.\" SPDX-License-Identifier: MIT
+.TH RESTORE\-REBUILD\-BOOT.SH 8 2026-12-25 "linux-backup-system" "linux-backup-system Manual"
+.SH NAME
+restore\-rebuild\-boot.sh \- rebuild the initramfs and the boot loader of a restored system
+.SH SYNOPSIS
+\fBrestore\-rebuild\-boot.sh\fR [\fB\-\-dry\-run\fR]
+.SH DESCRIPTION
+\fBrestore\-rebuild\-boot.sh\fR makes a system boot again after its files were restored. It
+rebuilds the initramfs of every kernel, the unified kernel images if there are any, and
+the boot loader: GRUB, systemd\-boot, Limine or rEFInd. It finds out by itself which of
+them the system uses.
+.PP
+\fBborg\-restore.sh\fR(8) and \fBbackintime\-restore.sh\fR(8) run it for you. To run it
+yourself, do so \fBinside\fR the restored system, with \fBarch\-chroot\fR(8) or
+\fBchroot\fR(8), with \fI/boot\fR and the EFI partition mounted.
+.PP
+\fBIt works on the system it runs in, and starts at once, without a question.\fR Any
+argument other than \fB\-\-dry\-run\fR is ignored, \fB\-\-help\fR too.
+.SH OPTIONS
+.TP
+\fB\-\-dry\-run\fR, \fB\-n\fR
+Show what would be done, and change nothing. This is safe on a running system.
+.SH ENVIRONMENT
+.TP
+\fBRESTORE_NO_NVRAM\fR=\fB1\fR
+Do not change the boot order of this computer. The boot loader is put where the firmware
+looks on a removable drive, so you can choose the disk in its boot menu.
+.SH NOTES
+Limine and rEFInd were not tested on a real computer yet.
+.SH REPORTING BUGS
+https://github.com/doug445/linux-backup-system/issues
+.SH SEE ALSO
+\fBrestore.sh\fR(8), \fBborg\-restore.sh\fR(8), \fBbackintime\-restore.sh\fR(8),
+\fBdracut\fR(8), \fBefibootmgr\fR(8)

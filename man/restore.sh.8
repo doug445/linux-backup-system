@@ -1,0 +1,69 @@
+.\" linux-backup-system - https://github.com/doug445/linux-backup-system
+.\" Copyright (c) 2026 William MacKinnon <spilled-bowline0j@icloud.com>
+.\" SPDX-License-Identifier: MIT
+.TH RESTORE.SH 8 2026-12-25 "linux-backup-system" "linux-backup-system Manual"
+.SH NAME
+restore.sh \- restore a system from its backups, step by step
+.SH SYNOPSIS
+\fBsudo ./restore.sh\fR [\fIDIRECTORY\fR]
+.SH DESCRIPTION
+\fBrestore.sh\fR looks at which backups there are, lets you choose one, and asks for the
+rest. It offers what is possible on this computer:
+.TP
+Snapper rollback
+Undo the changes since a snapshot, on the running system. Takes seconds and needs no
+backup drive.
+.TP
+btrfs receive
+Replace the root and home subvolumes of the running system with a snapshot from the
+drive. The old ones are kept under another name.
+.TP
+Borg
+Restore a Borg archive with \fBborg\-restore.sh\fR(8).
+.TP
+Back In Time
+Restore a snapshot with \fBbackintime\-restore.sh\fR(8).
+.TP
+Combined
+First the Borg archive, and then the newest files from Back In Time. The best choice
+for a new disk.
+.PP
+For the last three, start a live USB, mount the new partitions on \fIDIRECTORY\fR, and run
+\fBrestore.sh\fR from \fIrecovery\-scripts\fR on the backup drive. The files come back
+first, and then the system is made to boot from its new disk. If you name no
+\fIDIRECTORY\fR, it is \fI/mnt/target\fR.
+.PP
+It takes no options.
+.SH EXIT STATUS
+.TP
+0
+It came to the end. \fBThis does not mean that the restore worked:\fR the messages say
+if a check failed, and then the disk is not ready to boot.
+.TP
+1
+It could not start, or you gave up after an error.
+.SH FILES
+.TP
+\fI/tmp/restore\-launcher\-<time>.log\fR
+the log
+.SH EXAMPLES
+A system with a boot and an EFI partition, onto a new disk:
+.PP
+.RS 4
+.EX
+mkdir \-p /mnt/target
+mount /dev/sdX3 /mnt/target
+mkdir \-p /mnt/target/boot
+mount /dev/sdX2 /mnt/target/boot
+mkdir \-p /mnt/target/boot/efi
+mount /dev/sdX1 /mnt/target/boot/efi
+\&./restore.sh /mnt/target
+.EE
+.RE
+.SH REPORTING BUGS
+https://github.com/doug445/linux-backup-system/issues
+.SH SEE ALSO
+\fBlinux\-backup\-system\fR(7), \fBborg\-restore.sh\fR(8), \fBbackintime\-restore.sh\fR(8),
+\fBrestore\-rebuild\-boot.sh\fR(8), \fBsnapper\fR(8)
+.PP
+\fIdocs/RESTORE.md\fR in the repository

@@ -191,6 +191,7 @@ deploy.sh                     universal, policy-aware installer + drive set-up (
 backup-common.sh              shared library: version, config load, layout/fs detection, package map, retention helpers
 lib-cmdline.sh                every kernel command-line carrier: find, rewrite ids on restore, check against fstab/crypttab
 lib-restore.sh                the restore pipeline both method scripts share: new-disk ids, fstab/crypttab/command-line rewrite, chroot boot rebuild, verification
+man/                          a man page for every command and for the config file; start with `man linux-backup-system`
 backup-system.conf.example    per-host config template (installed to /etc/backup-system.conf)
 borg-backup.sh                borg archive + btrfs replicas (btrfs roots)   --dry-run
 backintime-backup.sh          BIT-format rsync snapshots                    --dry-run

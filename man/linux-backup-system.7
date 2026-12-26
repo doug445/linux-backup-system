@@ -1,0 +1,114 @@
+.\" linux-backup-system - https://github.com/doug445/linux-backup-system
+.\" Copyright (c) 2026 William MacKinnon <spilled-bowline0j@icloud.com>
+.\" SPDX-License-Identifier: MIT
+.TH LINUX\-BACKUP\-SYSTEM 7 2026-12-25 "linux-backup-system" "linux-backup-system Manual"
+.SH NAME
+linux\-backup\-system \- backups of a whole Linux system that are checked for restore
+.SH DESCRIPTION
+\fBlinux\-backup\-system\fR saves a complete Linux system to a backup drive, in more
+than one way, and checks every day that the computer could be rebuilt from it.
+.SS Backup
+.TP
+\fBborg\-backup.sh\fR(8)
+A Borg archive, and on btrfs also copies of the snapshots.
+.TP
+\fBbackintime\-backup.sh\fR(8)
+A snapshot of plain files, in the format of Back In Time.
+.TP
+\fBtimeshift\-backup.sh\fR(8)
+A Timeshift snapshot, if the root is not btrfs.
+.TP
+\fBluks\-header\-backup.sh\fR(8)
+The headers of the encrypted volumes.
+.SS Restore
+.TP
+\fBrestore.sh\fR(8)
+Asks what to restore and from which backup. Start here.
+.TP
+\fBborg\-restore.sh\fR(8), \fBbackintime\-restore.sh\fR(8)
+Restore onto a new disk, and make it boot.
+.TP
+\fBrestore\-rebuild\-boot.sh\fR(8)
+Rebuilds the initramfs and the boot loader. The others run it.
+.SS Checks
+.TP
+\fBbackup\-verify.sh\fR(8)
+Would a restore work?
+.TP
+\fBbackup\-diag.sh\fR(8)
+Writes a report for a bug.
+.TP
+\fBbackup\-tray\fR(1)
+An icon in the panel that shows a running backup, with a menu for all of this.
+.SS The backup drive
+.TP
+\fBborg\-backup\-drive\-attach.sh\fR(8), \fBborg\-backup\-drive\-detach.sh\fR(8)
+Unlock and mount the drive when it is plugged in, and clean up after it was pulled out.
+.SH INSTALLATION
+.RS 4
+.EX
+sudo ./deploy.sh \-\-dry\-run
+sudo ./deploy.sh
+.EE
+.RE
+.PP
+\fBdeploy.sh\fR finds out which distribution, filesystem and backup drive there are. It
+installs the packages, the commands, the units and these pages, and writes
+\fI/etc/backup\-system.conf\fR, described in \fBbackup\-system.conf\fR(5). If there is no
+backup drive yet, it offers to set one up. That erases the drive, and it asks first.
+Run it again to update.
+.TP
+\fB\-\-dry\-run\fR, \fB\-n\fR
+Show what would be done, and change nothing.
+.TP
+\fB\-\-help\fR, \fB\-h\fR
+Print a help text.
+.PP
+It can be told more with these variables:
+.TP
+\fBBACKUP_MOUNT\fR=\fIDIRECTORY\fR
+Where the backup drive is mounted.
+.TP
+\fBSCHEDULE_MODE\fR=\fBadhoc\fR|\fBscheduled\fR
+See below.
+.TP
+\fBFORCE_BORG\fR=\fB1\fR
+Replace a \fIborg\-backup.sh\fR that is not from this project. The old one is kept.
+.SH SCHEDULE
+With a drive that is always there (\fBscheduled\fR), the backups run every night. With
+one that you plug in (\fBadhoc\fR), it is unlocked and mounted when it appears, but no
+backup starts by itself: use the tray icon or run the commands. In both cases the
+check runs every day, and the LUKS headers are saved every week.
+.PP
+Only one backup runs at a time. The next one waits.
+.SH RETENTION
+Old backups are never removed because of their age. The newest ones are kept, 10 of
+each kind, and fewer only if the drive is nearly full. See \fBbackup\-system.conf\fR(5).
+.SH SHELL COMMANDS
+\fBdeploy.sh\fR adds these to \fBbash\fR(1), \fBzsh\fR(1) and \fBfish\fR(1):
+.TP
+\fBtimeback\fR [\fBlist\fR|\fBinfo\fR|\fBlog\fR]
+Run a Borg backup, or show the archives, the repository or the log.
+.TP
+\fBbitback\fR [\fBlist\fR|\fBlog\fR]
+Run a Back In Time backup, or show the snapshots or the log.
+.TP
+\fBsnapback\fR [\fBlist\fR|\fBcreate\fR|\fBreplicate\fR|\fBrollback\fR \fIN\fR|\fBdiff\fR \fIN\fR]
+Work with the snapshots of \fBsnapper\fR(8), if it is installed.
+.SH FILES
+.TP
+\fI/etc/backup\-system.conf\fR
+the settings
+.TP
+\fI/var/log/borg\-backup.log\fR, \fI/var/log/backintime\-backup.log\fR, \fI/var/log/timeshift\-backup.log\fR, \fI/var/log/luks\-header\-backup.log\fR
+the logs
+.TP
+\fIrecovery\-scripts/\fR on the backup drive
+the restore commands, for use from a live USB
+.SH REPORTING BUGS
+https://github.com/doug445/linux-backup-system/issues
+.SH SEE ALSO
+\fBbackup\-system.conf\fR(5), \fBborg\fR(1), \fBrsync\fR(1), \fBsnapper\fR(8),
+\fBcryptsetup\fR(8)
+.PP
+\fIdocs/INSTALL.md\fR and \fIdocs/RESTORE.md\fR in the repository

@@ -1,0 +1,36 @@
+.\" linux-backup-system - https://github.com/doug445/linux-backup-system
+.\" Copyright (c) 2026 William MacKinnon <spilled-bowline0j@icloud.com>
+.\" SPDX-License-Identifier: MIT
+.TH BACKUP\-TRAY 1 2026-12-25 "linux-backup-system" "linux-backup-system Manual"
+.SH NAME
+backup\-tray \- an icon in the panel that shows whether a backup is running
+.SH SYNOPSIS
+\fBbackup\-tray\fR
+.SH DESCRIPTION
+\fBbackup\-tray\fR puts a \fBB\fR in the system tray. It is yellow while a backup is running,
+and dark when you can unmount the drive.
+.PP
+Its menu has a part for each kind of backup on this computer: Snapper, Borg, Back In
+Time, Timeshift and the LUKS headers. There you can start a backup, and see the backups
+and the log. It also starts the restore check and the report for a bug, and shows how
+much room the drive has. These run in a terminal window, where \fBsudo\fR(8) can ask for
+your password.
+.PP
+It starts when you log in, and takes no options. It goes to the background by itself.
+.SH ENVIRONMENT
+.TP
+\fBBX_CONFIG\fR
+Read this file instead of \fI/etc/backup\-system.conf\fR.
+.SH FILES
+.TP
+\fI~/.config/autostart/backup\-tray.desktop\fR
+starts it at login
+.TP
+\fI/etc/backup\-system.conf\fR
+the settings
+.SH NOTES
+It needs a desktop with a system tray. On GNOME this takes an extension.
+.SH REPORTING BUGS
+https://github.com/doug445/linux-backup-system/issues
+.SH SEE ALSO
+\fBlinux\-backup\-system\fR(7), \fBbackup\-system.conf\fR(5), \fBbackup\-verify.sh\fR(8)
