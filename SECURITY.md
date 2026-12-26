@@ -1,6 +1,6 @@
 # Security Policy
 
-**linux-backup-system 4.3.1**
+**linux-backup-system 4.4.0**
 
 ## Supported Versions
 
