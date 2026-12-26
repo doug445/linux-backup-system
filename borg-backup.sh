@@ -266,7 +266,9 @@ elif bx_is_btrfs; then
         src="${entry#*:}"
         if (( DRY )); then
             p=$(bx_replica_parent "$label" "$LOCAL_SNAP_DIR" "$SNAP_DIR")
-            log "would snapshot $src and send ${label}_$STAMP to $SNAP_DIR — ${p:+incremental from $p}${p:-FULL send (no usable parent: first run, new drive, or pruned replica)}"
+            how="FULL send (no usable parent: first run, new drive, or pruned replica)"
+            [ -n "$p" ] && how="incremental from $p"
+            log "would snapshot $src and send ${label}_$STAMP to $SNAP_DIR — $how"
             continue
         fi
         log "Sending $label ($src) to the backup drive: ${label}_$STAMP ..."
