@@ -149,6 +149,26 @@ if [ ! -d "$BORG_REPO/data" ]; then
     fi
 fi
 
+## --- LUKS headers ------------------------------------------------------------
+# The weekly timer finds a drive that is only plugged in for backups unplugged,
+# every week: the headers stayed on the root disk alone, and a damaged header
+# there takes its own copy with it. The drive is here now. Not for the test
+# bed's archive: its volumes are throwaway and the drive is shared.
+if [ "${BX_NO_REPLICAS:-0}" != 1 ] && lsblk -rno FSTYPE 2>/dev/null | grep -qx crypto_LUKS; then
+    _hdr="$_self_dir/luks-header-backup.sh"
+    [ -r "$_hdr" ] || _hdr=/usr/local/sbin/luks-header-backup.sh
+    if [ ! -r "$_hdr" ]; then
+        log "WARNING: luks-header-backup.sh not found — LUKS headers not saved to the drive"
+    elif (( DRY )); then
+        log "would save the LUKS headers to $BACKUP_MOUNT/luks-headers"
+    # KEEP in the environment is this script's retention, not the headers' own
+    elif env -u KEEP BACKUP_MOUNT="$BACKUP_MOUNT" bash "$_hdr" >/dev/null 2>&1; then
+        log "LUKS headers saved to $BACKUP_MOUNT/luks-headers"
+    else
+        log "ERROR: the LUKS headers could not all be saved (see /var/log/luks-header-backup.log) — the backup goes on"
+    fi
+fi
+
 ## --- btrfs send/receive replicas (only when root is btrfs) -------------------
 # Emits "label:mountpoint" for each btrfs source; "/" -> root, "/home" -> home,
 # "/srv/data" -> srv_data. Labels drive the on-disk replica naming and pruning.

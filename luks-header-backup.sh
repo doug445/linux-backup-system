@@ -140,6 +140,14 @@ done < <(lsblk -rno PATH,FSTYPE,UUID | awk '$2=="crypto_LUKS"{print $1, $3}')
 
 for d in "${dests[@]}"; do
     if [[ -f "$d/SHA256SUMS.new" ]]; then
+        # Keep the sums of older headers still here: only this run's files used
+        # to be listed, so every older one could no longer be checked.
+        if [[ -f "$d/SHA256SUMS" ]]; then
+            while read -r _sum _name; do
+                [[ -n "$_name" && -f "$d/$_name" ]] || continue
+                awk -v n="$_name" '$2 == n {f=1} END {exit !f}' "$d/SHA256SUMS.new" || printf '%s  %s\n' "$_sum" "$_name" >> "$d/SHA256SUMS.new"
+            done < "$d/SHA256SUMS"
+        fi
         mv -f "$d/SHA256SUMS.new" "$d/SHA256SUMS"
         chmod 600 "$d/SHA256SUMS"
     fi

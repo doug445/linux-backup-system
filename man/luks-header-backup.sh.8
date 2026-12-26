@@ -16,7 +16,8 @@ The name of each file says which keyslots were in use. If they have changed sinc
 log says that the old file is out of date. \fBDo not restore such a header\fR: it brings
 the old passphrases back, and the new ones stop working.
 .PP
-Its only option is \fB\-\-help\fR. \fBluks\-header\-backup.timer\fR runs it every week.
+Its only option is \fB\-\-help\fR. \fBluks\-header\-backup.timer\fR runs it every week, and
+\fBborg\-backup.sh\fR(8) at every backup, when the drive is there.
 .SH ENVIRONMENT
 .TP
 \fBKEEP\fR

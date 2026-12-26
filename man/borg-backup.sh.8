@@ -10,7 +10,8 @@ borg\-backup.sh \- back up the system to a Borg repository
 \fBborg\-backup.sh\fR saves the running system as a new archive in the Borg repository on
 the backup drive. Data that is there already is not stored again. If the root is
 btrfs, it first makes a snapshot of each subvolume it saves, and sends it to the drive.
-For that the drive must be btrfs too.
+For that the drive must be btrfs too. The headers of the LUKS volumes are saved to the
+drive as well, see \fBluks\-header\-backup.sh\fR(8).
 .PP
 Then it removes old archives and snapshots, as set in \fBbackup\-system.conf\fR(5), and
 checks the new archive.
@@ -27,7 +28,7 @@ Print a help text.
 The settings of \fBbackup\-system.conf\fR(5), and:
 .TP
 \fBBX_NO_REPLICAS\fR=\fB1\fR
-Leave the btrfs snapshots out.
+Leave the btrfs snapshots and the LUKS headers out.
 .SH EXIT STATUS
 .TP
 0
@@ -68,4 +69,4 @@ A nightly run is started by \fBborg\-backup.timer\fR, if \fBSCHEDULE_MODE\fR is
 https://github.com/doug445/linux-backup-system/issues
 .SH SEE ALSO
 \fBlinux\-backup\-system\fR(7), \fBbackup\-system.conf\fR(5), \fBborg\-restore.sh\fR(8),
-\fBbackup\-verify.sh\fR(8), \fBborg\fR(1), \fBbtrfs\-send\fR(8)
+\fBbackup\-verify.sh\fR(8), \fBluks\-header\-backup.sh\fR(8), \fBborg\fR(1), \fBbtrfs\-send\fR(8)
