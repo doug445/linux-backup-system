@@ -79,11 +79,14 @@ DRY=          # empty, not 0: ${DRY:+...} treats the string "0" as set
 FILES_ONLY=false   # extract and stop (the launcher's combined mode overlays Back In Time next)
 FIXUP_ONLY=false   # skip extraction: fstab/crypttab/command lines + boot rebuild on what is at TARGET
 POS=()
+HELP=0
 for a in "$@"; do
     case "$a" in
         --dry-run|-n) DRY=1 ;;
         --files-only) FILES_ONLY=true ;;
         --fixup-only) FIXUP_ONLY=true ;;
+        -h|--help) HELP=1 ;;
+        -*) error "unknown option: $a (--help shows them)"; exit 1 ;;   # 2 means: files back, checks failed
         *) POS+=("$a") ;;
     esac
 done
@@ -91,7 +94,7 @@ TARGET="${POS[0]:-}"
 BORG_REPO="${POS[1]:-}"
 ARCHIVE="${POS[2]:-}"
 
-if [ -z "$TARGET" ] || [ -z "$BORG_REPO" ]; then
+if (( HELP )) || [ -z "$TARGET" ] || [ -z "$BORG_REPO" ]; then
     cat <<'USAGE'
 Usage: borg-restore.sh [--dry-run] [--files-only | --fixup-only] <target-mountpoint> <borg-repo-path> [archive-name]
 
@@ -128,6 +131,7 @@ After restore:
   - Reboot, log in
   - If ecryptfs: ecryptfs-unwrap-passphrase /home/.ecryptfs/USER/.ecryptfs/wrapped-passphrase
 USAGE
+    (( HELP )) && exit 0
     exit 1
 fi
 

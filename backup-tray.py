@@ -44,6 +44,13 @@ import contextlib
 import os
 import sys
 
+if __name__ == "__main__" and len(sys.argv) > 1:
+    if sys.argv[1] in ("-h", "--help"):
+        print("usage: backup-tray   (takes no options; see man backup-tray)")
+        sys.exit(0)
+    print(f"backup-tray: unknown argument: {sys.argv[1]}", file=sys.stderr)
+    sys.exit(2)
+
 # Daemonize BEFORE any GTK/GLib imports — fork must happen before D-Bus
 # connections are established, otherwise the child inherits broken state.
 # Skip if running under systemd (INVOCATION_ID set) — systemd manages lifecycle.

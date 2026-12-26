@@ -52,6 +52,14 @@ BOLD='\033[1m'
 NC='\033[0m'
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# Exit 1, not the usual 2: from a restore, 2 means "files back, checks failed".
+# An option is not a target: `restore.sh --dry-run` used to take "--dry-run" for
+# the target directory and go on to restore for real.
+case "${1:-}" in
+    -h|--help) sed -n '27,35p' "$0"; exit 0 ;;
+    -*) echo "unknown argument: $1 (restore.sh takes no options; borg-restore.sh and backintime-restore.sh have --dry-run)" >&2; exit 1 ;;
+esac
+[ $# -le 1 ] || { echo "unexpected argument: $2" >&2; exit 1; }
 TARGET="${1:-/mnt/target}"
 
 # Full logging
@@ -329,6 +337,7 @@ do_snapper_rollback() {
     log "Rolling back root to snapshot #$root_snap..."
     snapper -c root undochange "$root_snap..0" 2>&1 | tee -a "$RESTORE_LOG"
     root_rc=$?
+    home_rc=0
 
     echo ""
     echo -en "Also rollback home? Enter home snapshot # (or Enter to skip): "
@@ -337,14 +346,16 @@ do_snapper_rollback() {
     if [ -n "$home_snap" ]; then
         log "Rolling back home to snapshot #$home_snap..."
         snapper -c home undochange "$home_snap..0" 2>&1 | tee -a "$RESTORE_LOG"
+        home_rc=$?
     fi
 
     echo ""
-    if [ "$root_rc" -eq 0 ]; then
+    if [ "$root_rc" -eq 0 ] && [ "$home_rc" -eq 0 ]; then
         echo -e "${GREEN}Snapper rollback complete.${NC}"
         echo "Reboot recommended: sudo reboot"
     else
-        echo -e "${RED}Rollback had issues (rc=$root_rc). Check output above.${NC}"
+        echo -e "${RED}Rollback had issues (root rc=$root_rc, home rc=$home_rc). Check output above.${NC}"
+        return 1
     fi
 }
 
@@ -472,6 +483,7 @@ do_btrfs_receive() {
     else
         echo -e "${RED}btrfs restore did NOT complete — see the errors above and $RESTORE_LOG.${NC}"
         echo "Nothing that failed was swapped in; the running subvolumes are as they were."
+        return 1
     fi
 }
 
@@ -563,7 +575,16 @@ do_combined_restore() {
 
     log "Phase 3/3: fstab/crypttab/command-line rewrite + boot rebuild (one pass, on the combined tree)..."
     "$borg_script" --fixup-only "$TARGET" "$BORG_REPO"
+    fixup_rc=$?
 
+    # The first failure is the result: "COMPLETE" used to be printed, and 0
+    # returned, over a failed fixup or a layer that was not fully restored.
+    local rc
+    for rc in "$fixup_rc" "$borg_rc" "$bit_rc"; do
+        [ "$rc" -eq 0 ] && continue
+        error "=== COMBINED RESTORE NOT COMPLETE (Borg rc=$borg_rc, BIT rc=$bit_rc, fixup rc=$fixup_rc) ==="
+        return "$rc"
+    done
     log "=== COMBINED RESTORE COMPLETE ==="
 }
 
@@ -658,6 +679,7 @@ main() {
 
     # Snapper and btrfs-receive work on the running system
     # Borg/BIT/combined need a target mount
+    local rc=0
     case "$RESTORE_MODE" in
         snapper)
             echo ""
@@ -665,7 +687,7 @@ main() {
             echo "  This works on the running system — no target mount needed."
             echo ""
             if confirm "Proceed?"; then
-                do_snapper_rollback
+                do_snapper_rollback || rc=$?
             fi
             ;;
         btrfs)
@@ -675,7 +697,7 @@ main() {
             echo "  Current subvolumes will be renamed (preserved)."
             echo ""
             if confirm "Proceed?"; then
-                do_btrfs_receive
+                do_btrfs_receive || rc=$?
             fi
             ;;
         borg)
@@ -685,7 +707,7 @@ main() {
             echo "  Target: $TARGET"
             echo ""
             if confirm "Proceed?"; then
-                do_borg_restore
+                do_borg_restore || rc=$?
             fi
             ;;
         bit)
@@ -695,7 +717,7 @@ main() {
             echo "  Target: $TARGET"
             echo ""
             if confirm "Proceed?"; then
-                do_bit_restore
+                do_bit_restore || rc=$?
             fi
             ;;
         combined)
@@ -705,13 +727,15 @@ main() {
             echo "  Target: $TARGET"
             echo ""
             if confirm "Proceed?"; then
-                do_combined_restore
+                do_combined_restore || rc=$?
             fi
             ;;
     esac
 
     echo ""
+    [ "$rc" -eq 0 ] || error "The restore did NOT succeed (rc=$rc) — read the errors above before you restart."
     log "Restore log saved to: $RESTORE_LOG"
+    return "$rc"
 }
 
 main "$@"

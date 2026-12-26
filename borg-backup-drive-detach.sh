@@ -38,6 +38,11 @@
 # shebang is ignored when a script is handed to another shell by name.
 [ -n "${BASH_VERSION:-}" ] || exec bash "$0" "$@"
 set -uo pipefail
+case "${1:-}" in
+    "") ;;
+    -h|--help) sed -n '27,36p' "$0"; exit 0 ;;
+    *) echo "unknown argument: $1 (this script takes none)" >&2; exit 2 ;;
+esac
 # Debian upgraded in place from before usrmerge, Gentoo split-usr: cryptsetup
 # lives in /sbin and mount in /bin. Never hard-code /usr/bin.
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}

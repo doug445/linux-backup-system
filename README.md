@@ -35,7 +35,7 @@ port to write — [Contributing](#contributing) says how.
 > production. A backup you have never restored is a hope, not a backup.
 > **A backup never starts because a drive appeared**: plugging the drive in
 > unlocks and mounts it; a backup runs when you start one or a timer fires.
-> Every script takes `--dry-run`. Retention never deletes by age.
+> The backup, restore and deploy scripts take `--dry-run` (the `restore.sh` menu does not). Retention never deletes by age.
 
 **Guides:** [Restore Asahi Linux from a backup](https://doug445.github.io/linux-backup-system/restore-asahi-linux-from-backup/) ·
 [A bootable bare-metal restore from Borg](https://doug445.github.io/linux-backup-system/bootable-bare-metal-restore-borg/)

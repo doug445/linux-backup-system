@@ -16,12 +16,14 @@ them the system uses.
 yourself, do so \fBinside\fR the restored system, with \fBarch\-chroot\fR(8) or
 \fBchroot\fR(8), with \fI/boot\fR and the EFI partition mounted.
 .PP
-\fBIt works on the system it runs in, and starts at once, without a question.\fR Any
-argument other than \fB\-\-dry\-run\fR is ignored, \fB\-\-help\fR too.
+\fBIt works on the system it runs in, and starts at once, without a question.\fR
 .SH OPTIONS
 .TP
 \fB\-\-dry\-run\fR, \fB\-n\fR
 Show what would be done, and change nothing. This is safe on a running system.
+.TP
+\fB\-\-help\fR, \fB\-h\fR
+Print a help text, and do nothing.
 .SH ENVIRONMENT
 .TP
 \fBRESTORE_NO_NVRAM\fR=\fB1\fR

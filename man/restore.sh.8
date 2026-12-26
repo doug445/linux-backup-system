@@ -33,15 +33,19 @@ For the last three, start a live USB, mount the new partitions on \fIDIRECTORY\f
 first, and then the system is made to boot from its new disk. If you name no
 \fIDIRECTORY\fR, it is \fI/mnt/target\fR.
 .PP
-It takes no options.
+Its only option is \fB\-\-help\fR. To see beforehand what a restore would do, use
+\fB\-\-dry\-run\fR of \fBborg\-restore.sh\fR(8) or \fBbackintime\-restore.sh\fR(8).
 .SH EXIT STATUS
 .TP
 0
-It came to the end. \fBThis does not mean that the restore worked:\fR the messages say
-if a check failed, and then the disk is not ready to boot.
+The restore worked, or you chose not to start it.
 .TP
 1
-It could not start, or you gave up after an error.
+It could not start, or the restore failed. It can also be another number, from the
+command that failed.
+.TP
+2
+The files are back, but a check failed. The disk is not ready to boot.
 .SH FILES
 .TP
 \fI/tmp/restore\-launcher\-<time>.log\fR

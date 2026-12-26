@@ -12,7 +12,7 @@ encrypted drive cannot be unlocked again. A udev rule then starts
 \fBborg\-backup\-drive\-detach.sh\fR, through \fBborg\-backup\-drive\-detach.service\fR, which
 removes the mount and closes the LUKS volume.
 .PP
-It does nothing while the drive is still there. It takes no options. The drive comes from
+It does nothing while the drive is still there. It takes no options but \fB\-\-help\fR. The drive comes from
 \fBbackup\-system.conf\fR(5).
 .PP
 This is for accidents. Unmount the drive before you pull it out.

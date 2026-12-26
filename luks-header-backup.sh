@@ -40,6 +40,11 @@
 # shebang is ignored when a script is handed to another shell by name.
 [ -n "${BASH_VERSION:-}" ] || exec bash "$0" "$@"
 set -uo pipefail
+case "${1:-}" in
+    "") ;;
+    -h|--help) sed -n '27,38p' "$0"; exit 0 ;;
+    *) echo "unknown argument: $1 (this script takes none)" >&2; exit 2 ;;
+esac
 
 # Per-host config: source the shared library and /etc/backup-system.conf so a
 # run by hand (or from the tray) sees the same drive the units do. Values set

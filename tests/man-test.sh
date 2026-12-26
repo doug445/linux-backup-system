@@ -64,7 +64,6 @@ for p in $have; do
     src="$name"; [ "$name" != linux-backup-system ] || src=deploy.sh
     opts=""
     case "$src" in
-        restore-rebuild-boot.sh) opts="--dry-run" ;;      # not a case statement
         *.sh) opts=$(grep -vE '^[[:space:]]*#' "$src" | grep -oE '(^[[:space:]]*| in |;; )[-a-z|]*--[a-z][-a-z|]*\)' | grep -oE -- '--[a-z][a-z-]+' | sort -u) ;;
         backup-system.conf) opts=$(sed -n 's/^BX_CONFIG_VARS="\(.*\)"$/\1/p' backup-common.sh | tr ' ' '\n'; grep -oE '^#?[A-Z_]+=' backup-system.conf.example | tr -d '#=') ;;
     esac

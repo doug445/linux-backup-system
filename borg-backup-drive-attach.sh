@@ -29,7 +29,7 @@
 # POLICY: this script ONLY unlocks and mounts. It NEVER starts a backup.
 # Auto-backup-on-connect is deliberately disabled — on an ad-hoc (external) box
 # the backup timers are masked and backups are run by hand or from the tray.
-# Triggered by /etc/udev/rules.d/99-backup-drive.rules.
+# Triggered by /etc/udev/rules.d/99-borg-backup.rules.
 #
 # Universal: the drive's LUKS UUID, filesystem UUID, keyfile, mountpoint and any
 # mount options come from /etc/backup-system.conf (BACKUP_LUKS_UUID /
@@ -39,6 +39,11 @@
 # shebang is ignored when a script is handed to another shell by name.
 [ -n "${BASH_VERSION:-}" ] || exec bash "$0" "$@"
 set -uo pipefail
+case "${1:-}" in
+    "") ;;
+    -h|--help) sed -n '27,37p' "$0"; exit 0 ;;
+    *) echo "unknown argument: $1 (this script takes none)" >&2; exit 2 ;;
+esac
 # Debian upgraded in place from before usrmerge, Gentoo split-usr: cryptsetup
 # lives in /sbin and mount in /bin. Never hard-code /usr/bin.
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}

@@ -53,7 +53,15 @@ DRY=          # empty, not 0: ${DRY:+...} treats the string "0" as set
 # removable-media fallback path the firmware boots from its boot menu, and
 # leave this machine's boot order alone.
 NO_NVRAM="${RESTORE_NO_NVRAM:-0}"
-[ "${1:-}" = "--dry-run" ] || [ "${1:-}" = "-n" ] && DRY=1
+# Refused, not ignored: a mistyped --dry-run used to rebuild the boot chain of
+# the running system for real.
+for a in "$@"; do
+    case "$a" in
+        --dry-run|-n) DRY=1 ;;
+        -h|--help) sed -n '27,44p' "$0"; exit 0 ;;
+        *) echo "unknown argument: $a (only --dry-run)" >&2; exit 2 ;;
+    esac
+done
 
 say()  { echo "[rebuild-boot]${DRY:+ [DRY]} $*"; }
 warn() { echo "[rebuild-boot]${DRY:+ [DRY]} WARNING: $*"; }

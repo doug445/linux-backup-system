@@ -58,9 +58,62 @@ for s in deploy.sh borg-backup.sh backintime-backup.sh timeshift-backup.sh backu
 done
 
 echo "== unknown arguments are refused with exit 2"
-for s in deploy.sh borg-backup.sh backintime-backup.sh timeshift-backup.sh backup-diag.sh; do
+for s in deploy.sh borg-backup.sh backintime-backup.sh timeshift-backup.sh backup-diag.sh \
+         restore-rebuild-boot.sh luks-header-backup.sh borg-backup-drive-attach.sh borg-backup-drive-detach.sh; do
     bash "$ROOT/$s" --bogus-flag >/dev/null 2>&1; rc=$?
     if [ "$rc" -eq 2 ]; then ok "$s --bogus-flag -> 2"; else bad "$s --bogus-flag -> $rc"; fi
+done
+
+# From a restore, 2 means "files are back, a check failed", so these give 1.
+for s in borg-restore.sh backintime-restore.sh restore.sh; do
+    bash "$ROOT/$s" --bogus-flag /nonexistent /nonexistent </dev/null >"$T/o" 2>&1; rc=$?
+    if [ "$rc" -eq 1 ] && grep -qE 'unknown (option|argument): --bogus-flag' "$T/o"; then ok "$s --bogus-flag -> 1"; else bad "$s --bogus-flag -> $rc"; fi
+    rm -f "$(sed -n 's/^Full restore log: //p' "$T/o" | head -1)"
+done
+
+echo "== --help of the scripts that take no other option, or only --dry-run"
+for s in restore-rebuild-boot.sh luks-header-backup.sh borg-backup-drive-attach.sh borg-backup-drive-detach.sh restore.sh borg-restore.sh backintime-restore.sh; do
+    out=$(bash "$ROOT/$s" --help </dev/null 2>&1); rc=$?
+    rm -f "$(sed -n 's/^Full restore log: //p' <<<"$out" | head -1)"
+    if [ "$rc" -eq 0 ] && [ "$(wc -l <<<"$out")" -ge 5 ] && ! grep -qE 'Run by sh|SPDX-License|^set -' <<<"$out"; then ok "$s --help"; else bad "$s --help: exit $rc: $out"; fi
+done
+
+for a in "--help 0" "--bogus 2"; do      # answered before it goes to the background
+    timeout 10 python3 "$ROOT/backup-tray.py" "${a% *}" >/dev/null 2>&1 </dev/null; expect "backup-tray ${a% *}: exit" "${a#* }" $?
+done
+
+echo "== restore.sh: a failed restore is reported and is the exit status"
+# The launcher with the two restore scripts replaced; each stub exits with the
+# number given for its step. Nothing is restored.
+mkdir -p "$T/launch"
+sed -e '$d' -e '/^exec > >(tee/d' -e "s|^RESTORE_LOG=.*|RESTORE_LOG=$T/launch/log|" "$ROOT/restore.sh" > "$T/launch/restore.sh"
+cat > "$T/launch/borg-restore.sh" <<'STUB'
+#!/bin/bash
+case "$1" in --files-only) exit "$BORG_RC" ;; --fixup-only) exit "$FIX_RC" ;; *) exit "$BORG_RC" ;; esac
+STUB
+printf '#!/bin/bash\nexit "$BIT_RC"\n' > "$T/launch/backintime-restore.sh"
+chmod +x "$T/launch/borg-restore.sh" "$T/launch/backintime-restore.sh"
+launch() { # what, borg rc, bit rc, fixup rc
+    BORG_RC=$2 BIT_RC=$3 FIX_RC=$4 bash -c 'f=$1 what=$2; set --; . "$f"; BORG_REPO=/r BIT_BASE=/b; "$what"' _ "$T/launch/restore.sh" "$1" <<<$'\ny\n\n' >"$T/launch/out" 2>&1
+}
+launch do_combined_restore 0 0 0; expect "combined, all good: exit" 0 $?
+grep -q 'COMBINED RESTORE COMPLETE' "$T/launch/out" && ok "combined, all good: says complete" || bad "combined, all good: $(cat "$T/launch/out")"
+for c in "0 0 2 2" "0 1 0 1" "3 0 0 3"; do
+    read -r a b f want <<<"$c"
+    launch do_combined_restore "$a" "$b" "$f"; expect "combined, borg $a, BIT $b, fixup $f: exit" "$want" $?
+    if grep -q 'NOT COMPLETE' "$T/launch/out" && ! grep -q 'RESTORE COMPLETE' "$T/launch/out"; then ok "  and says so"; else bad "  but claims success"; fi
+done
+launch do_borg_restore 2 0 0; expect "borg alone, checks failed: exit" 2 $?
+launch do_bit_restore 0 1 0; expect "Back In Time alone, failed: exit" 1 $?
+expect "main keeps the status of all five methods" 5 "$(grep -cE '^ +do_[a-z_]+ \|\| rc=\$\?$' "$ROOT/restore.sh")"
+grep -q '^    return "$rc"$' "$ROOT/restore.sh" && ok "main returns it" || bad "main does not return the status"
+
+echo "== backintime-restore.sh: a failed copy stops before the boot rebuild"
+blk=$(sed -n '/^if \[ "$rsync_rc" -eq 0 \]; then/,/^fi$/p' "$ROOT/backintime-restore.sh")
+for c in "0 0" "24 0" "23 0" "11 1" "12 1"; do
+    read -r r want <<<"$c"
+    # shellcheck disable=SC2034 # the block reads rsync_rc
+    (log() { :; }; warn() { :; }; fatal() { exit 1; }; rsync_rc=$r; eval "$blk"); expect "rsync $r: exit" "$want" $?
 done
 
 echo "== timeshift-backup.sh --prune-only: accepted, no snapshot planned, drive guard first"

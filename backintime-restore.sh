@@ -75,10 +75,13 @@ declare -f rx_detect_ids >/dev/null || fatal "lib-restore.sh not found next to t
 FILES_ONLY=false
 DRY=          # empty, not 0: ${DRY:+...} treats the string "0" as set
 POS=()
+HELP=0
 for a in "$@"; do
     case "$a" in
         --files-only) FILES_ONLY=true ;;
         --dry-run|-n) DRY=1 ;;
+        -h|--help) HELP=1 ;;
+        -*) error "unknown option: $a (--help shows them)"; exit 1 ;;   # 2 means: files back, checks failed
         *) POS+=("$a") ;;
     esac
 done
@@ -87,9 +90,9 @@ TARGET="${POS[0]:-}"
 BIT_BASE="${POS[1]:-}"
 SNAPSHOT_NAME="${POS[2]:-}"
 
-if [ -z "$TARGET" ] || [ -z "$BIT_BASE" ]; then
+if (( HELP )) || [ -z "$TARGET" ] || [ -z "$BIT_BASE" ]; then
     cat <<'USAGE'
-Usage: backintime-restore.sh [--files-only] <target-mountpoint> <backintime-base-path> [snapshot-name]
+Usage: backintime-restore.sh [--dry-run] [--files-only] <target-mountpoint> <backintime-base-path> [snapshot-name]
 
 Examples:
   # Restore latest snapshot with full UUID fixup:
@@ -118,6 +121,7 @@ After restore:
   - Run: ecryptfs-unwrap-passphrase /home/.ecryptfs/USER/.ecryptfs/wrapped-passphrase
     to verify your ecryptfs passphrase is intact
 USAGE
+    (( HELP )) && exit 0
     exit 1
 fi
 
@@ -230,8 +234,12 @@ if [ "$rsync_rc" -eq 0 ]; then
     log "Restore completed successfully (rc=0)"
 elif [ "$rsync_rc" -eq 24 ]; then
     log "Restore completed with partial transfer warnings (rc=24) — some source files vanished (normal)"
+elif [ "$rsync_rc" -eq 23 ]; then
+    warn "some files were not restored (rsync rc=23) — review the errors above"
 else
-    log "WARNING: rsync finished with rc=$rsync_rc"
+    # A full disk, a drive that went away: borg-restore.sh stops here too. This
+    # was a warning, and a half-restored system went on to the boot rebuild.
+    fatal "rsync failed (rc=$rsync_rc) — the restore is NOT complete, see the output above"
 fi
 
 # Ensure essential directories exist (not in a dry run: it writes nothing)
