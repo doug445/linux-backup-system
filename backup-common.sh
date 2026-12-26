@@ -917,25 +917,57 @@ bx_fix_grub_stub() {
     return 0
 }
 
-# bx_unlabeled_paths — the topmost paths in the backup set whose SELinux label the
-# loaded policy reports as unlabeled_t: files that never got a label, and files
-# carrying a type no loaded module defines (a removed policy module — snapd's —
-# leaves its type on the files). The second kind makes `btrfs receive` refuse the
-# whole replica ("lsetxattr ... Invalid argument"). Nothing when SELinux is off.
+# bx_unlabeled_paths — the topmost paths in the backup set that SELinux reports as
+# unlabeled_t, one "KIND<TAB>PATH" per line. Nothing when SELinux is off.
+#   stored   unlabeled_t itself is the label on disk (files copied from a disk
+#            without labels). A valid type: `btrfs receive` accepts it.
+#   unknown  the kernel's own stand-in context: the file has no label, or a type no
+#            loaded module defines (a removed policy module — snapd's — leaves its
+#            type on the files). The kernel does not say which. An undefined type
+#            makes `btrfs receive` refuse the whole replica ("lsetxattr ... Invalid
+#            argument").
+# The stand-in is read from the kernel; a file that stores exactly that context
+# cannot be told apart from it and counts as unknown. Compared without the MLS
+# level, which mcstrans may translate.
 bx_unlabeled_paths() {
     command -v selinuxenabled >/dev/null 2>&1 && selinuxenabled 2>/dev/null || return 0
-    local src p srcs bm="${BACKUP_MOUNT:-/mnt/backup}"
+    local src ctx p kind standin srcs bm="${BACKUP_MOUNT:-/mnt/backup}"
+    standin=$(tr -d '\0' 2>/dev/null </sys/fs/selinux/initial_contexts/unlabeled | cut -d: -f1-3)
+    : "${standin:=system_u:object_r:unlabeled_t}"
     srcs=$(bx_backup_sources)
     while read -r src; do
         [ -d "$src" ] || continue
-        find "$src" -xdev \( -path "$bm" -o -path "$bm/*" \) -prune -o -context '*:unlabeled_t:*' -print -prune 2>/dev/null
-    done <<<"$srcs" | sort -u | while read -r p; do
+        find "$src" -xdev \( -path "$bm" -o -path "$bm/*" \) -prune -o -context '*:unlabeled_t:*' -printf '%Z\t%p\n' -prune 2>/dev/null
+    done <<<"$srcs" | sort -u | while IFS=$'\t' read -r ctx p; do
         # -xdev still lists a mountpoint of another filesystem (a backup drive at
         # /mnt/backup, a USB stick): its label is that filesystem's root, not ours.
         if [ "$p" != / ] && mountpoint -q "$p" 2>/dev/null && ! grep -qxF "$p" <<<"$srcs"; then continue; fi
-        printf '%s\n' "$p"
+        case "$ctx" in "$standin"|"$standin":*) kind=unknown ;; *) kind=stored ;; esac
+        printf '%s\t%s\n' "$kind" "$p"
     done
     return 0
+}
+
+# bx_group_paths [MAX] — paths on stdin, "COUNT<TAB>FOLDER" on stdout, largest
+# first: grouped by the folder they are in, cut one level shallower at a time until
+# at most MAX (5) groups or only top-level folders are left. A group of one is shown
+# as the path itself.
+bx_group_paths() {
+    awk -v max="${1:-5}" '
+        function cut_to(p, d,   a, n, i, o) {
+            n = split(p, a, "/"); if (n - 1 <= d) return p
+            for (i = 2; i <= d + 1; i++) o = o "/" a[i]
+            return o }
+        { path[NR] = $0; dir = $0; sub(/\/[^\/]*$/, "", dir); if (dir == "") dir = "/"
+          dirs[NR] = dir; n = split(dir, a, "/") - 1; if (n > depth) depth = n }
+        END {
+            for (d = depth; d >= 1; d--) {
+                split("", cnt); split("", one); groups = 0
+                for (i = 1; i <= NR; i++) { g = cut_to(dirs[i], d); if (!(g in cnt)) groups++; cnt[g]++; one[g] = path[i] }
+                if (groups <= max) break
+            }
+            for (g in cnt) printf "%d\t%s\n", cnt[g], (cnt[g] == 1 ? one[g] : g)
+        }' | sort -t "$(printf '\t')" -k1,1nr -k2
 }
 
 # bx_grub_missing_files — files /etc/default/grub names (GRUB_FONT, GRUB_THEME,

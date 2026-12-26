@@ -36,8 +36,8 @@
 # Exit: 0 = restore-ready, 1 = ready with warnings, 2 = a restore would fail.
 #
 # Read-only, except with --fix: then the leftovers of section 7 (images of removed
-# kernels, a dead ESP GRUB stub, a missing GRUB font, files whose SELinux label
-# the loaded policy does not know) are repaired in place. The timer never passes it.
+# kernels, a dead ESP GRUB stub, a missing GRUB font, files SELinux reports as
+# unlabeled) are repaired in place. The timer never passes it.
 # Run by sh (dash), zsh or `bash`-less invocation: re-exec under bash — the
 # shebang is ignored when a script is handed to another shell by name.
 [ -n "${BASH_VERSION:-}" ] || exec bash "$0" "$@"
@@ -86,6 +86,8 @@ ok()   { printf '  %sPASS%s  %s\n' "$G" "$N" "$*"; }
 bad()  { printf '  %sFAIL%s  %s\n' "$R" "$N" "$*"; fail=1; }
 note() { printf '  %sWARN%s  %s\n' "$Y" "$N" "$*"; warn=1; }
 hdr()  { printf '\n%s== %s ==%s\n' "$B" "$*" "$N"; }
+# show_groups PATH... — where the paths are, one line per folder
+show_groups() { printf '%s\n' "$@" | bx_group_paths 5 | while IFS=$'\t' read -r n d; do printf '        %6d  %s\n' "$n" "$d"; done; }
 
 # Active keyslot numbers of a LUKS device, one per line. LUKS2 dumps them as
 # "  0: luks2", LUKS1 as "Key Slot 0: ENABLED".
@@ -742,16 +744,34 @@ mapfile -t unl < <(bx_unlabeled_paths)
 if (( ${#unl[@]} )); then
     leftovers=1
     if (( FIX )); then
-        for p in "${unl[@]}"; do restorecon -R "$p" 2>/dev/null; done
+        for p in "${unl[@]}"; do restorecon -R "${p#*$'\t'}" 2>/dev/null; done
         mapfile -t still < <(bx_unlabeled_paths)
-        (( ${#still[@]} )) && bad "restorecon left ${#still[@]} path(s) unlabeled: ${still[*]:0:5}" || ok "fixed: relabeled ${#unl[@]} path(s) the loaded SELinux policy did not know (restorecon -R)"
+        if (( ${#still[@]} )); then
+            bad "restorecon left ${#still[@]} path(s) unlabeled:"
+            show_groups "${still[@]#*$'\t'}"
+        else
+            ok "fixed: relabeled ${#unl[@]} path(s) (restorecon -R)"
+        fi
     else
-        note "${#unl[@]} path(s) carry no SELinux label the loaded policy knows (unlabeled_t): ${unl[*]:0:5}$( (( ${#unl[@]} > 5 )) && echo ' …')"
-        echo "        A type left by a removed policy module makes btrfs receive refuse the whole replica"
-        echo "        (\"lsetxattr ... Invalid argument\"). --fix relabels them (restorecon -R)."
+        unknown=(); stored=()
+        for p in "${unl[@]}"; do
+            case "$p" in unknown$'\t'*) unknown+=("${p#*$'\t'}") ;; *) stored+=("${p#*$'\t'}") ;; esac
+        done
+        if (( ${#unknown[@]} )); then
+            note "${#unknown[@]} path(s) with no SELinux label, or one the loaded policy does not know:"
+            show_groups "${unknown[@]}"
+            echo "        A type left by a removed policy module makes btrfs receive refuse the whole"
+            echo "        replica (\"lsetxattr ... Invalid argument\"). --fix relabels them (restorecon -R)."
+        fi
+        if (( ${#stored[@]} )); then
+            note "${#stored[@]} path(s) labeled unlabeled_t, usually copied from a disk without SELinux labels:"
+            show_groups "${stored[@]}"
+            echo "        The backups are not affected; a restore brings the same label back, and confined"
+            echo "        services cannot read such files. --fix relabels them (restorecon -R)."
+        fi
     fi
 fi
-(( leftovers )) || ok "no images of removed kernels, dead GRUB stubs, missing GRUB files or unknown SELinux labels"
+(( leftovers )) || ok "no images of removed kernels, dead GRUB stubs, missing GRUB files or files without an SELinux label"
 
 echo
 if   (( fail )); then printf '%sRESTORE WOULD FAIL — fix the FAIL items above.%s\n' "$R" "$N"; exit 2
