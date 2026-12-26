@@ -1614,9 +1614,11 @@ if generate_bit_config; then
     log "  Config written to /root/.config/backintime/config"
 fi
 
-# Step 5: Create snapshot directory
-mkdir -p "$BACKUP_MOUNT/backintime" 2>/dev/null || true
-log "Snapshot directory: $BACKUP_MOUNT/backintime"
+# Step 5: Create snapshot directory (on the drive, never in the empty mount point)
+if bx_mount_is_live "$BACKUP_MOUNT"; then
+    mkdir -p "$BACKUP_MOUNT/backintime" 2>/dev/null || true
+    log "Snapshot directory: $BACKUP_MOUNT/backintime"
+fi
 
 # Step 6: Deploy systemd units
 log "Deploying systemd timers..."
@@ -1827,7 +1829,10 @@ log "Verifying BIT config..."
 # not cron, runs Back In Time. Older BIT without --no-crontab: skip the check.
 # BIT >= 1.6 logs its EncFS deprecation notice at ERROR level on the first run
 # every 30 days, whatever the profile: not a config error, so it is not shown as one.
-if backintime check-config --help 2>&1 | grep -q -- '--no-crontab'; then
+# It also creates the snapshot path, so it runs only with the drive mounted.
+if ! bx_mount_is_live "$BACKUP_MOUNT"; then
+    log "  $BACKUP_MOUNT not mounted — check skipped"
+elif backintime check-config --help 2>&1 | grep -q -- '--no-crontab'; then
     backintime --config /root/.config/backintime/config check-config --no-crontab 2>&1 | grep -iE 'done|fine|error' | grep -v 'EncFS encrypted profiles are no longer supported' || true
 else
     log "  (backintime check-config lacks --no-crontab on this version — check skipped rather than let it install a crontab)"

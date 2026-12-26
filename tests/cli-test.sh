@@ -633,6 +633,12 @@ echo "== deploy: directories it makes in the user's home belong to the user"
 grep -qE '^\s*mkdir -p "\$USER_HOME' "$ROOT/deploy.sh" && bad "deploy makes a directory in the user's home as root (mkdir -p \$USER_HOME/…)" || ok "no root-owned mkdir -p under \$USER_HOME in deploy"
 grep -q 'mkdir "$_d" && chown "$SUDO_USER:" "$_d"' "$ROOT/deploy.sh" && ok "the user's .config and .config/autostart are created owned by the user" || bad "autostart directory ownership not handled"
 
+echo "== deploy: nothing is created in the mount point while the drive is not mounted"
+for w in 'mkdir -p "$BACKUP_MOUNT/backintime"' 'mkdir -p "$BACKUP_MOUNT/recovery-scripts"' 'check-config --no-crontab 2>&1'; do
+    n=$(grep -nF -- "$w" "$ROOT/deploy.sh" | cut -d: -f1 | head -1)
+    if [ -n "$n" ] && sed -n "$((n > 5 ? n - 5 : 1)),${n}p" "$ROOT/deploy.sh" | grep -q 'bx_mount_is_live "$BACKUP_MOUNT"'; then ok "guarded: $w"; else bad "runs without the drive: $w"; fi
+done
+
 echo "== version stamp"
 v=$(sed -n 's/^BX_VERSION="\(.*\)"/\1/p' "$ROOT/backup-common.sh")
 [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] && ok "BX_VERSION=$v is semver" || bad "BX_VERSION '$v'"
